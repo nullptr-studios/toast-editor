@@ -1,0 +1,188 @@
+<!--
+ * @file SdkManagerWindow.axaml
+ * @author Xein
+ * @date 12 Dec 2026
+-->
+
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:editor.StartWindow"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        d:DesignWidth="520"
+        d:DesignHeight="440"
+        x:Class="editor.StartWindow.SdkManagerWindow"
+        x:DataType="vm:SdkManagerViewModel"
+        Title="Manage SDKs"
+        Width="520"
+        Height="440"
+        CanResize="False"
+        CanMaximize="False"
+        CanMinimize="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource Bg2}"
+        Padding="12">
+
+	<Design.DataContext>
+		<vm:SdkManagerViewModel />
+	</Design.DataContext>
+
+	<DockPanel VerticalSpacing="8">
+		<Grid DockPanel.Dock="Bottom"
+		      ColumnDefinitions="Auto, *, Auto">
+			<Button Grid.Column="0"
+			        Command="{Binding AddCustomCommand}"
+			        CornerRadius="6"
+			        Background="{StaticResource Bg4}">
+				<StackPanel Orientation="Horizontal"
+				            Spacing="4">
+					<LucideIcon Kind="Plus"
+					            Size="16"
+					            StrokeWidth="3.5" />
+					<TextBlock Text="Add custom SDK" />
+				</StackPanel>
+			</Button>
+			<Button Grid.Column="2"
+			        Click="OnClose"
+			        IsCancel="True"
+			        CornerRadius="6">
+				<TextBlock Text="Close" />
+			</Button>
+		</Grid>
+
+		<TextBlock DockPanel.Dock="Bottom"
+		           Text="{Binding Status}"
+		           IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+		           TextWrapping="Wrap"
+		           Opacity="0.6"
+		           FontSize="12" />
+
+		<TextBlock DockPanel.Dock="Top"
+		           Text="{Binding Current}"
+		           FontWeight="SemiBold" />
+
+		<Border DockPanel.Dock="Top"
+		        IsVisible="{Binding HasUpdate}"
+		        Background="{StaticResource Bg3}"
+		        CornerRadius="8"
+		        Padding="8">
+			<Grid ColumnDefinitions="*, Auto">
+				<StackPanel Spacing="2"
+				            VerticalAlignment="Center">
+					<TextBlock Text="Update available"
+					           FontWeight="SemiBold" />
+				</StackPanel>
+				<Button Grid.Column="1"
+				        Command="{Binding UpgradeCommand}"
+				        CornerRadius="6"
+				        Background="{StaticResource Bg4}">
+					<StackPanel Orientation="Horizontal"
+					            Spacing="4">
+						<LucideIcon Kind="Download"
+						            Size="16"
+						            StrokeWidth="3.5" />
+						<TextBlock Text="Upgrade" />
+					</StackPanel>
+				</Button>
+			</Grid>
+		</Border>
+
+		<ListBox x:Name="SdkList"
+		         ItemsSource="{Binding Entries}"
+		         Background="{StaticResource Bg1}"
+		         CornerRadius="8">
+			<ListBox.Styles>
+				<Style Selector="ListBoxItem">
+					<Setter Property="CornerRadius"
+					        Value="8" />
+				</Style>
+				<Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+					<Setter Property="Background"
+					        Value="{StaticResource Bg3}" />
+					<Setter Property="CornerRadius"
+					        Value="8" />
+				</Style>
+				<Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+					<Setter Property="Background"
+					        Value="{StaticResource Bg4}" />
+					<Setter Property="CornerRadius"
+					        Value="8" />
+				</Style>
+				<Style Selector="ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+					<Setter Property="Background"
+					        Value="{StaticResource Bg4}" />
+				</Style>
+			</ListBox.Styles>
+			<ListBox.ItemTemplate>
+				<DataTemplate x:DataType="vm:SdkEntry">
+					<Grid ColumnDefinitions="Auto, *, Auto"
+					      ColumnSpacing="10"
+					      Margin="4, 2">
+						<LucideIcon Grid.Column="0"
+						            Kind="Package"
+						            IsVisible="{Binding IsDownloaded}"
+						            Size="20"
+						            VerticalAlignment="Center" />
+						<LucideIcon Grid.Column="0"
+						            Kind="Download"
+						            IsVisible="{Binding IsNotDownloaded}"
+						            Size="20"
+						            Opacity="0.5"
+						            VerticalAlignment="Center" />
+						<LucideIcon Grid.Column="0"
+						            Kind="FolderOpen"
+						            IsVisible="{Binding IsCustom}"
+						            Size="20"
+						            VerticalAlignment="Center" />
+
+						<StackPanel Grid.Column="1"
+						            VerticalAlignment="Center">
+							<TextBlock Text="{Binding Title}"
+							           FontWeight="SemiBold" />
+							<TextBlock Text="{Binding Subtitle}"
+							           FontSize="12"
+							           Opacity="0.4"
+							           TextTrimming="CharacterEllipsis" />
+						</StackPanel>
+
+						<StackPanel Grid.Column="2"
+						            Orientation="Horizontal"
+						            Spacing="8"
+						            VerticalAlignment="Center">
+							<TextBlock Text="In use"
+							           IsVisible="{Binding IsSelected}"
+							           Foreground="{StaticResource Green}"
+							           FontWeight="SemiBold"
+							           VerticalAlignment="Center" />
+							<TextBlock Text="{Binding Progress}"
+							           IsVisible="{Binding IsBusy}"
+							           Opacity="0.6"
+							           VerticalAlignment="Center" />
+							<Button IsVisible="{Binding CanDownload}"
+							        Command="{Binding $parent[ListBox].((vm:SdkManagerViewModel)DataContext).UseCommand}"
+							        CommandParameter="{Binding}"
+							        CornerRadius="6"
+							        Background="{StaticResource Bg2}"
+							        ToolTip.Tip="Download and use">
+								<LucideIcon Kind="Download"
+								            Size="16"
+								            StrokeWidth="3" />
+							</Button>
+							<Button IsVisible="{Binding CanRemove}"
+							        Command="{Binding $parent[ListBox].((vm:SdkManagerViewModel)DataContext).RemoveCommand}"
+							        CommandParameter="{Binding}"
+							        CornerRadius="6"
+							        Background="{StaticResource Bg2}"
+							        ToolTip.Tip="Remove">
+								<LucideIcon Kind="X"
+								            Size="16"
+								            StrokeWidth="3" />
+							</Button>
+						</StackPanel>
+					</Grid>
+				</DataTemplate>
+			</ListBox.ItemTemplate>
+		</ListBox>
+	</DockPanel>
+</Window>

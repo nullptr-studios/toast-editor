@@ -1,0 +1,17 @@
+name = "{NAME}"
+author = ""
+id = "{ID}"
+namespace = "{NS}"
+version = [1, 0, 0]
+# git urls with an optional version after a space, or local folders
+dependencies = []
+
+[Metadata]
+color = "Orange"
+icon = "gamepad-2"
+description = ""
+
+[Config]
+# the game code in lib loads after everything it uses
+order = 100
+after_dependencies = true

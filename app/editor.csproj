@@ -1,0 +1,168 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>WinExe</OutputType>
+        <TargetFramework>net8.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <ApplicationManifest>app.manifest</ApplicationManifest>
+        <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+        <Company>nullptr Studios</Company>
+        <UseRidGraph>true</UseRidGraph>
+				<RunWorkingDirectory>$(MSBuildProjectDirectory)</RunWorkingDirectory>
+				<LangVersion>12</LangVersion>
+        <PublishSingleFile>true</PublishSingleFile>
+        <SelfContained>false</SelfContained>
+        <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+        <DebugType>embedded</DebugType>
+        <ProduceReferenceAssembly>true</ProduceReferenceAssembly>
+        <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+    </PropertyGroup>
+    <PropertyGroup Condition=" '$(Configuration)' == 'Debug' ">
+        <OutputPath>../build/Debug/editor</OutputPath>
+        <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+        <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    </PropertyGroup>
+    <PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
+        <OutputPath>../build/Release/editor</OutputPath>
+        <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+        <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+        <Optimize>true</Optimize>
+        <TieredPGO>true</TieredPGO>
+    </PropertyGroup>
+    <PropertyGroup Condition=" '$(Configuration)' == 'RelWithDebInfo' ">
+        <OutputPath>../build/RelWithDebInfo/editor</OutputPath>
+        <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+        <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+        <Optimize>true</Optimize>
+        <TieredPGO>true</TieredPGO>
+        <DefineConstants>$(DefineConstants);RELWITHDEBINFO</DefineConstants>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <!-- extension sdk sources, compiled by extensions not by the editor -->
+        <Compile Remove="Sdk\**" />
+        <None Include="Sdk\**" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <AvaloniaResource Include="Resources\**\*" Exclude="Resources\native\**;Resources\lua\**" />
+        <Content Include="Resources\lua\**" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Avalonia" Version="12.0.3" />
+        <PackageReference Include="Avalonia.Controls.ColorPicker" Version="12.0.3" />
+        <PackageReference Include="Avalonia.Controls.ItemsRepeater" Version="12.0.0" />
+        <PackageReference Include="Avalonia.Desktop" Version="12.0.3" />
+        <PackageReference Include="Avalonia.Themes.Fluent" Version="12.0.3" />
+        <PackageReference Include="Avalonia.Fonts.Inter" Version="12.0.3" />
+        <PackageReference Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.1">
+            <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>
+            <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
+        </PackageReference>
+        <PackageReference Include="ClangSharp" Version="21.1.8.3" />
+        <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.1" />
+        <PackageReference Include="DiscordRichPresence" Version="1.6.1.70" />
+        <PackageReference Include="Dock.Avalonia" Version="12.0.0.2" />
+        <PackageReference Include="Dock.Avalonia.Diagnostics" Version="12.0.0.2" />
+        <PackageReference Include="Dock.Avalonia.Themes.Fluent" Version="12.0.0.2" />
+        <PackageReference Include="Dock.Model.Mvvm" Version="12.0.0.2" />
+        <PackageReference Include="Dock.Serializer.SystemTextJson" Version="12.0.0.2" />
+        <PackageReference Include="Google.Protobuf" Version="3.35.0-rc2" />
+        <PackageReference Include="Grpc.Tools" Version="2.80.0">
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+        <PackageReference Include="JsonSchema.Net" Version="9.2.2" />
+        <PackageReference Include="Loretta.CodeAnalysis.Lua" Version="0.2.13" />
+        <PackageReference Include="Lucide.Avalonia" Version="0.2.0" />
+        <PackageReference Include="Magick.NET-Q16-AnyCPU" Version="14.*" />
+        <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.11" />
+        <PackageReference Include="Svg.Controls.Skia.Avalonia" Version="12.0.0.13" />
+        <PackageReference Include="tinyspline" Version="0.6.0.1" />
+        <PackageReference Include="Tomlyn" Version="2.4.0" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Compile Update="Logger\LogsView.axaml.cs">
+            <DependentUpon>LogsView.axaml</DependentUpon>
+            <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Logger\LogDetailWindow.axaml.cs">
+            <DependentUpon>LogDetailWindow.axaml</DependentUpon>
+            <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="Workspace\ColorsDemo.axaml.cs">
+          <DependentUpon>ColorsDemo.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+        <Compile Update="StartWindow\SdkManagerWindow.axaml.cs">
+          <DependentUpon>SdkManagerWindow.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
+    </ItemGroup>
+
+    <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+        <Content Include="$(MSBuildThisFileDirectory)Resources\native\win-x64\**\*" Exclude="$(MSBuildThisFileDirectory)Resources\native\win-x64\.gitkeep" Link="Resources\Native\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    </ItemGroup>
+    <ItemGroup Condition="!$([MSBuild]::IsOSPlatform('Windows'))">
+        <Content Include="$(MSBuildThisFileDirectory)Resources/native/linux-x64/**/*" Exclude="$(MSBuildThisFileDirectory)Resources/native/linux-x64/.gitkeep" Link="Resources/Native/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    </ItemGroup>
+    <ItemGroup>
+        <Protobuf Include="..\protos\logging.proto">
+            <GrpcServices>Both</GrpcServices>
+            <Access>Public</Access>
+            <ProtoCompile>True</ProtoCompile>
+            <CompileOutputs>True</CompileOutputs>
+            <OutputDir>obj\Debug\</OutputDir>
+            <Generator>MSBuild:Compile</Generator>
+            <Link>Protos\logging.proto</Link>
+        </Protobuf>
+        <Protobuf Include="..\protos\window_events.proto">
+            <Link>Protos\window_events.proto</Link>
+        </Protobuf>
+        <Protobuf Include="..\protos\workspace_events.proto">
+            <Link>Protos\workspace_events.proto</Link>
+        </Protobuf>
+        <Protobuf Include="..\protos\extension_events.proto">
+            <Link>Protos\extension_events.proto</Link>
+        </Protobuf>
+        <Protobuf Include="..\protos\signals.proto">
+            <Link>Protos\signals.proto</Link>
+        </Protobuf>
+    </ItemGroup>
+
+    <Target Name="MakeToktxExecutable" AfterTargets="Build" Condition="!$([MSBuild]::IsOSPlatform('Windows'))">
+        <Exec Command="chmod +x &quot;$(OutDir)Resources/Native/toktx&quot;" Condition="Exists('$(OutDir)Resources/Native/toktx')" IgnoreExitCode="true" />
+    </Target>
+
+    <Target Name="CopyEditorExtensionInputs" AfterTargets="Publish">
+        <Copy SourceFiles="@(IntermediateRefAssembly)" DestinationFolder="$(PublishDir)sdk\editor" />
+        <Copy SourceFiles="$(MSBuildProjectDirectory)\EditorExtension.props" DestinationFolder="$(PublishDir)sdk\editor" />
+        <!-- the previewer of an extension runs the real editor assembly with its theme -->
+        <Copy SourceFiles="@(IntermediateAssembly)" DestinationFolder="$(PublishDir)sdk\editor\preview" />
+        <Copy SourceFiles="$(MSBuildProjectDirectory)\Sdk\PreviewHost.cs" DestinationFolder="$(PublishDir)sdk\editor" />
+    </Target>
+
+    <Target Name="RemoveNuGetSymbols" AfterTargets="Publish">
+        <ItemGroup>
+            <NuGetSymbols Include="$(PublishDir)lib*.pdb" />
+        </ItemGroup>
+        <Delete Files="@(NuGetSymbols)" />
+    </Target>
+
+    <Target Name="CopyResourcesToPublish" AfterTargets="Publish">
+        <ItemGroup>
+            <PublishResFiles Include="$(ProjectDir)Resources\**\*" Exclude="$(ProjectDir)Resources\native\**" />
+        </ItemGroup>
+        <Copy SourceFiles="@(PublishResFiles)" DestinationFiles="@(PublishResFiles->'$(PublishDir)Resources\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    </Target>
+
+    <Target Name="CopyResources" AfterTargets="Build">
+        <ItemGroup>
+            <ResFiles Include="$(ProjectDir)Resources\**\*" Exclude="$(ProjectDir)Resources\native\**" />
+        </ItemGroup>
+        <Copy SourceFiles="@(ResFiles)" DestinationFiles="@(ResFiles->'$(OutputPath)/Resources\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    </Target>
+
+</Project>

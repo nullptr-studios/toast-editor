@@ -1,0 +1,37 @@
+# xmake
+/build/
+.xmake/
+compile_commands.json
+
+# .NET
+[Oo]bj/
+[Bb]in/
+*.binlog
+*.user
+
+# release staging
+/stage/
+/dist/
+/toast-editor/
+/toast-editor-linux-x64.tar.gz
+/ToastEditor-setup.exe
+
+# Toast projects
+.toast/
+saveData/
+imgui.ini
+include/
+
+# IDEs and editors
+.idea/
+.vs/
+.vscode/
+.cache/
+*.DotSettings.user
+*.swp
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini

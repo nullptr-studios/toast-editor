@@ -1,0 +1,53 @@
+<!--
+ * @file ViewportControl.axaml
+ * @author Xein
+ * @date 06 Jul 2026
+-->
+
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:lucide="using:Lucide.Avalonia"
+             x:Class="editor.Workspace.ViewportControl"
+             Focusable="True">
+	<Panel>
+		<Border Name="SurfaceHost"
+		        CornerRadius="8"
+		        ClipToBounds="True"
+		        Background="{StaticResource Bg1}">
+			<Image Name="Surface"
+			       Stretch="Uniform" />
+		</Border>
+		<!-- no extension provides an editor viewport -->
+		<StackPanel Name="NoViewport"
+		            IsHitTestVisible="False"
+		            HorizontalAlignment="Center"
+		            VerticalAlignment="Center"
+		            Spacing="8"
+		            IsVisible="False">
+			<lucide:LucideIcon Kind="TriangleAlert"
+			                   Size="64"
+			                   Foreground="{StaticResource Orange}"
+			                   StrokeWidth="2.5"
+			                   HorizontalAlignment="Center" />
+			<TextBlock Text="This project does not have a renderer"
+			           Foreground="{StaticResource Text}"
+			           HorizontalAlignment="Center" />
+			<TextBlock Text="or it does not implement an editor viewport"
+			           Foreground="{StaticResource Text}"
+			           HorizontalAlignment="Center" />
+		</StackPanel>
+		<!-- capture hint, at the bottom: game HUDs put their counters along the top edge -->
+		<Border Name="FocusHint"
+		        IsHitTestVisible="False"
+		        HorizontalAlignment="Center"
+		        VerticalAlignment="Bottom"
+		        Margin="0, 0, 0, 12"
+		        Background="{StaticResource Bg3}"
+		        CornerRadius="6"
+		        Padding="12, 6"
+		        IsVisible="False">
+			<TextBlock Text="Press ` to release focus"
+			           Foreground="{StaticResource Text}" />
+		</Border>
+	</Panel>
+</UserControl>

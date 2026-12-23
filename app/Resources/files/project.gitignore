@@ -1,0 +1,17 @@
+.toast/
+build/
+# per-user saves written while playing in the editor
+saveData/
+lib/build/
+lib/generated/
+lib/include/
+lib/out/
+lib/compile_commands.json
+
+# IDE files
+.vs/
+.vscode/
+.idea/
+.cache/
+
+**/imgui.ini

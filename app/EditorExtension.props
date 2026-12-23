@@ -1,0 +1,73 @@
+<Project>
+	<PropertyGroup>
+		<ToastEditorDir Condition="'$(ToastEditorDir)' == '' and '$(TOAST_EDITOR_SDK)' != ''">$([MSBuild]::EnsureTrailingSlash('$(TOAST_EDITOR_SDK)'))</ToastEditorDir>
+		<TargetFramework>net8.0</TargetFramework>
+		<Nullable>enable</Nullable>
+		<LangVersion>12</LangVersion>
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+		<AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+		<GenerateDocumentationFile>false</GenerateDocumentationFile>
+		<DebugType>embedded</DebugType>
+		<!-- the editor sets ToastEditorLoad, any other build is an ide that wants the previewer and a run button -->
+		<ToastEditorPreview Condition="'$(ToastEditorLoad)' != 'true'">true</ToastEditorPreview>
+		<ToastHostAssets Condition="'$(ToastEditorPreview)' != 'true'">runtime</ToastHostAssets>
+		<ToastHostAssets Condition="'$(ToastEditorPreview)' == 'true'">none</ToastHostAssets>
+		<!-- the editor builds with its own obj so the ide folders are no longer skipped by default -->
+		<DefaultItemExcludes>$(DefaultItemExcludes);obj\**;bin\**</DefaultItemExcludes>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(ToastEditorPreview)' != 'true'">
+		<CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(ToastEditorPreview)' == 'true'">
+		<OutputType>WinExe</OutputType>
+		<StartupObject>ToastEditorPreview.Program</StartupObject>
+		<!-- run and debug open the editor, it builds and loads this extension from source -->
+		<ToastEditorExe>$([System.IO.Path]::GetFullPath('$(ToastEditorDir)..\..\editor.exe'))</ToastEditorExe>
+		<RunCommand>$(ToastEditorExe)</RunCommand>
+		<RunWorkingDirectory>$([System.IO.Path]::GetDirectoryName('$(ToastEditorExe)'))</RunWorkingDirectory>
+	</PropertyGroup>
+
+	<ItemGroup Condition="'$(ToastEditorPreview)' != 'true'">
+		<Reference Include="editor">
+			<HintPath>$(ToastEditorDir)editor.dll</HintPath>
+			<Private>false</Private>
+		</Reference>
+	</ItemGroup>
+
+	<ItemGroup Condition="'$(ToastEditorPreview)' == 'true'">
+		<Reference Include="editor">
+			<HintPath>$(ToastEditorDir)preview\editor.dll</HintPath>
+			<Private>true</Private>
+		</Reference>
+		<Compile Include="$(ToastEditorDir)PreviewHost.cs" Link="Properties\PreviewHost.cs" Visible="false" />
+		<AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+			<_Parameter1>ToastEditorExe</_Parameter1>
+			<_Parameter2>$(ToastEditorExe)</_Parameter2>
+		</AssemblyAttribute>
+		<!-- the editor theme needs these at preview time -->
+		<PackageReference Include="Avalonia.Desktop" Version="12.0.3" />
+		<PackageReference Include="Avalonia.Fonts.Inter" Version="12.0.3" />
+		<PackageReference Include="Dock.Avalonia.Themes.Fluent" Version="12.0.0.2" />
+		<PackageReference Include="Svg.Controls.Skia.Avalonia" Version="12.0.0.13" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<!-- editor already loaded these so compile against never ship -->
+		<PackageReference Include="Avalonia" Version="12.0.3" ExcludeAssets="$(ToastHostAssets)" />
+		<PackageReference Include="Avalonia.Controls.ColorPicker" Version="12.0.3" ExcludeAssets="$(ToastHostAssets)" />
+		<PackageReference Include="Avalonia.Controls.ItemsRepeater" Version="12.0.0" ExcludeAssets="$(ToastHostAssets)" />
+		<PackageReference Include="Avalonia.Themes.Fluent" Version="12.0.3" ExcludeAssets="$(ToastHostAssets)" />
+		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.1" ExcludeAssets="$(ToastHostAssets)" />
+		<PackageReference Include="Dock.Avalonia" Version="12.0.0.2" ExcludeAssets="$(ToastHostAssets)" />
+		<PackageReference Include="Dock.Model.Mvvm" Version="12.0.0.2" ExcludeAssets="$(ToastHostAssets)" />
+		<PackageReference Include="Google.Protobuf" Version="3.35.0-rc2" ExcludeAssets="$(ToastHostAssets)" />
+		<PackageReference Include="Lucide.Avalonia" Version="0.2.0" ExcludeAssets="$(ToastHostAssets)" />
+		<PackageReference Include="Tomlyn" Version="2.4.0" ExcludeAssets="$(ToastHostAssets)" />
+		<PackageReference Include="tinyspline" Version="0.6.0.1" ExcludeAssets="$(ToastHostAssets)" />
+		<PackageReference Include="JsonSchema.Net" Version="9.2.2" ExcludeAssets="$(ToastHostAssets)" />
+		<PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.11" ExcludeAssets="$(ToastHostAssets)" />
+		<PackageReference Include="System.Text.Json" Version="10.0.2" ExcludeAssets="$(ToastHostAssets)" />
+	</ItemGroup>
+</Project>

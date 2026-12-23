@@ -1,0 +1,89 @@
+<!--
+ * @file SliderBox.axaml
+ * @author Xein
+ * @date 15 Dec 2026
+-->
+
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:elements="clr-namespace:editor.Components.Elements">
+
+	<Design.PreviewWith>
+		<StackPanel Width="220"
+		            Spacing="6"
+		            Margin="8">
+			<elements:SliderBox Minimum="0"
+			                    Maximum="1"
+			                    Value="0.35" />
+			<elements:SliderBox Minimum="0"
+			                    Maximum="8"
+			                    Value="3"
+			                    IsInteger="True" />
+		</StackPanel>
+	</Design.PreviewWith>
+
+	<!-- sized like the drag boxes -->
+	<ControlTheme x:Key="{x:Type elements:SliderBox}"
+	              TargetType="elements:SliderBox">
+		<Setter Property="FontFamily"
+		        Value="FiraCode Nerd Font,Consolas,monospace" />
+		<Setter Property="FontSize"
+		        Value="15" />
+		<Setter Property="MinHeight"
+		        Value="34" />
+		<Setter Property="Padding"
+		        Value="8" />
+		<Setter Property="HorizontalAlignment"
+		        Value="Stretch" />
+		<Setter Property="CornerRadius"
+		        Value="6" />
+		<Setter Property="Cursor"
+		        Value="SizeWestEast" />
+
+		<Setter Property="Foreground"
+		        Value="{StaticResource Text}" />
+
+		<Setter Property="Template">
+			<ControlTemplate>
+				<Border x:Name="PART_Root"
+				        Background="{StaticResource Bg1}"
+				        CornerRadius="{TemplateBinding CornerRadius}"
+				        ClipToBounds="True">
+					<Panel>
+						<Border x:Name="PART_Fill"
+						        Background="{StaticResource Red}"
+						        HorizontalAlignment="Left" />
+						<!-- the whole part and the decimals scroll by their own step -->
+						<StackPanel Orientation="Horizontal"
+						            HorizontalAlignment="Center"
+						            VerticalAlignment="Center"
+						            Margin="{TemplateBinding Padding}">
+							<TextBlock x:Name="PART_Integer"
+							           Text="{TemplateBinding DisplayInteger}" />
+							<TextBlock x:Name="PART_Fraction"
+							           Text="{TemplateBinding DisplayFraction}" />
+						</StackPanel>
+						<TextBox x:Name="PART_Editor"
+						         IsVisible="{TemplateBinding IsEditing}"
+						         Background="{StaticResource Bg1}"
+						         Foreground="{StaticResource Text}"
+						         BorderThickness="0"
+						         Padding="{TemplateBinding Padding}"
+						         MinHeight="0"
+						         Cursor="IBeam"
+						         VerticalContentAlignment="Center"
+						         HorizontalContentAlignment="Center" />
+					</Panel>
+				</Border>
+			</ControlTemplate>
+		</Setter>
+		<Style Selector="^ /template/ TextBlock#PART_Integer, ^ /template/ TextBlock#PART_Fraction">
+			<Setter Property="Background"
+			        Value="Transparent" />
+		</Style>
+		<Style Selector="^ /template/ TextBlock#PART_Integer:pointerover, ^ /template/ TextBlock#PART_Fraction:pointerover">
+			<Setter Property="Background"
+			        Value="{StaticResource Bg3}" />
+		</Style>
+	</ControlTheme>
+</ResourceDictionary>

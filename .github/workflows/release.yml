@@ -1,0 +1,129 @@
+name: release
+
+# Every push to main becomes a release named after the next free animal in
+# tools/release/animals.txt. Installed editors compare that name with their own
+# and offer the update (app/Install/Updater.cs), which also relies on the two asset names.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# one at a time, two runs would pick the same name
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  name:
+    name: pick a name
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      name: ${{ steps.pick.outputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pick the next animal
+        id: pick
+        shell: bash
+        run: |
+          set -euo pipefail
+          tags="$(git ls-remote --tags --refs origin | sed 's|.*refs/tags/||')"
+          name="$(bash tools/release/next_name.sh <<< "${tags}")"
+          echo "name=${name}" >> "${GITHUB_OUTPUT}"
+          echo "Releasing **${name}**" >> "${GITHUB_STEP_SUMMARY}"
+
+  windows:
+    name: windows installer
+    needs: name
+    runs-on: windows-latest
+    env:
+      RELEASE_NAME: ${{ needs.name.outputs.name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Build and stage
+        shell: bash
+        run: bash tools/release/stage.sh "${RELEASE_NAME}" win-x64 stage
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          gh release download is-7_1_1 --repo jrsoftware/issrc --pattern 'innosetup-*-x64.exe' --dir $env:RUNNER_TEMP
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup download failed" }
+          $dir = Join-Path $env:RUNNER_TEMP 'InnoSetup'
+          $setup = Join-Path $env:RUNNER_TEMP 'innosetup-7.1.1-x64.exe'
+          $p = Start-Process -Wait -PassThru -FilePath $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', "/DIR=$dir"
+          if ($p.ExitCode -ne 0) { throw "Inno Setup install failed ($($p.ExitCode))" }
+          "ISCC=$(Join-Path $dir 'ISCC.exe')" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          & $env:ISCC "/DReleaseName=$env:RELEASE_NAME" "/DSourceDir=$PWD\stage" "/O$PWD\dist" tools/release/toast-editor.iss
+          if ($LASTEXITCODE -ne 0) { throw "iscc failed" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/ToastEditor-setup.exe
+          if-no-files-found: error
+
+  linux:
+    name: linux tarball
+    needs: name
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_NAME: ${{ needs.name.outputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Build and stage
+        run: bash tools/release/stage.sh "${RELEASE_NAME}" linux-x64 toast-editor
+
+      - name: Pack
+        run: |
+          install -m 755 tools/release/linux/install.sh toast-editor/install.sh
+          tar -czf toast-editor-linux-x64.tar.gz toast-editor
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: toast-editor-linux-x64.tar.gz
+          if-no-files-found: error
+
+  publish:
+    name: tag and publish
+    needs: [name, windows, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      # gh keeps the release a draft until the files are up, so editors never see half of one
+      - name: Create the tag and the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_NAME: ${{ needs.name.outputs.name }}
+        run: |
+          gh release create "${RELEASE_NAME}" dist/ToastEditor-setup.exe dist/toast-editor-linux-x64.tar.gz \
+            --repo "${GITHUB_REPOSITORY}" --target "${GITHUB_SHA}" --title "Toast Editor ${RELEASE_NAME}" \
+            --generate-notes --latest

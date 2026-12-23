@@ -1,0 +1,394 @@
+<!--
+ * @file ExtensionsView.axaml
+ * @author Xein
+ * @date 13 Dec 2026
+-->
+
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:editor.Workspace"
+             xmlns:elements="using:editor.Components.Elements"
+             xmlns:lucide="using:Lucide.Avalonia"
+             xmlns:conv="using:editor.Components.Converters"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d"
+             d:DesignWidth="700"
+             d:DesignHeight="500"
+             x:Class="editor.Workspace.ExtensionsView"
+             x:DataType="vm:ExtensionsViewModel">
+
+	<UserControl.Resources>
+		<conv:ResourceBrushConverter x:Key="BrushFromKey" />
+	</UserControl.Resources>
+
+	<UserControl.Styles>
+		<Style Selector="Border.card">
+			<Setter Property="Background"
+			        Value="{StaticResource Bg3}" />
+			<Setter Property="CornerRadius"
+			        Value="8" />
+			<Setter Property="Padding"
+			        Value="4" />
+			<Setter Property="Margin"
+			        Value="0,0,0,2" />
+		</Style>
+		<Style Selector="TextBlock.lbl">
+			<Setter Property="Foreground"
+			        Value="{StaticResource Text}" />
+			<Setter Property="VerticalAlignment"
+			        Value="Top" />
+			<Setter Property="Margin"
+			        Value="0,5,0,0" />
+			<Setter Property="TextTrimming"
+			        Value="CharacterEllipsis" />
+		</Style>
+		<Style Selector="TextBlock.value">
+			<Setter Property="Foreground"
+			        Value="{StaticResource Text}" />
+			<Setter Property="VerticalAlignment"
+			        Value="Top" />
+			<Setter Property="Margin"
+			        Value="0,5,0,0" />
+			<Setter Property="TextTrimming"
+			        Value="CharacterEllipsis" />
+		</Style>
+		<Style Selector="TextBlock.hint">
+			<Setter Property="Foreground"
+			        Value="{StaticResource TextMuted}" />
+			<Setter Property="FontSize"
+			        Value="11" />
+			<Setter Property="VerticalAlignment"
+			        Value="Center" />
+		</Style>
+		<Style Selector="TextBlock.group">
+			<Setter Property="FontWeight"
+			        Value="Bold" />
+		</Style>
+		<Style Selector="Button.btn">
+			<Setter Property="Background"
+			        Value="{StaticResource Bg4}" />
+			<Setter Property="CornerRadius"
+			        Value="6" />
+			<Setter Property="BorderThickness"
+			        Value="0" />
+			<Setter Property="Cursor"
+			        Value="Hand" />
+			<Setter Property="VerticalAlignment"
+			        Value="Center" />
+		</Style>
+		<!-- the small buttons at the end of a header -->
+		<Style Selector="Button.icon">
+			<Setter Property="Background"
+			        Value="{StaticResource Bg4}" />
+			<Setter Property="BorderThickness"
+			        Value="0" />
+			<Setter Property="Padding"
+			        Value="0" />
+			<Setter Property="Width"
+			        Value="22" />
+			<Setter Property="Height"
+			        Value="22" />
+			<Setter Property="MinHeight"
+			        Value="0" />
+			<Setter Property="CornerRadius"
+			        Value="6" />
+			<Setter Property="VerticalAlignment"
+			        Value="Center" />
+			<Setter Property="HorizontalContentAlignment"
+			        Value="Center" />
+			<Setter Property="VerticalContentAlignment"
+			        Value="Center" />
+			<Setter Property="Cursor"
+			        Value="Hand" />
+		</Style>
+		<Style Selector="Button.icon:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+			<Setter Property="Background"
+			        Value="{StaticResource Bg5}" />
+		</Style>
+		<Style Selector="Button.icon.danger">
+			<Setter Property="Background"
+			        Value="{StaticResource Red}" />
+			<Setter Property="Foreground"
+			        Value="{StaticResource Bg1}" />
+		</Style>
+		<Style Selector="Button.icon.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+			<Setter Property="Background"
+			        Value="{StaticResource BrightRed}" />
+			<Setter Property="Foreground"
+			        Value="{StaticResource Bg1}" />
+		</Style>
+
+		<Style Selector="ToggleButton.hdr">
+			<Setter Property="Background"
+			        Value="Transparent" />
+			<Setter Property="BorderThickness"
+			        Value="0" />
+			<Setter Property="Padding"
+			        Value="4" />
+			<Setter Property="HorizontalAlignment"
+			        Value="Stretch" />
+			<Setter Property="HorizontalContentAlignment"
+			        Value="Stretch" />
+			<Setter Property="Foreground"
+			        Value="{StaticResource Text}" />
+			<Setter Property="Cursor"
+			        Value="Hand" />
+		</Style>
+		<Style Selector="ToggleButton.hdr /template/ ContentPresenter#PART_ContentPresenter">
+			<Setter Property="Background"
+			        Value="Transparent" />
+			<Setter Property="CornerRadius"
+			        Value="6" />
+		</Style>
+		<Style Selector="ToggleButton.hdr:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+			<Setter Property="Background"
+			        Value="{StaticResource Bg4}" />
+		</Style>
+		<Style Selector="ToggleButton.hdr:pressed /template/ ContentPresenter#PART_ContentPresenter">
+			<Setter Property="Background"
+			        Value="{StaticResource Bg4}" />
+		</Style>
+		<!-- an extension that is switched off reads as switched off -->
+		<Style Selector="Border.card.off TextBlock.name">
+			<Setter Property="Foreground"
+			        Value="{StaticResource TextMuted}" />
+		</Style>
+	</UserControl.Styles>
+
+	<StackPanel Spacing="0">
+		<!-- add an extension by its git url -->
+		<Grid ColumnDefinitions="*,140,Auto"
+		      ColumnSpacing="4"
+		      Margin="0,0,0,6">
+			<TextBox Text="{Binding NewUrl, Mode=TwoWay}"
+			         PlaceholderText="Git url of the extension (https or ssh)"
+			         VerticalContentAlignment="Center"
+			         CornerRadius="6"
+			         BorderThickness="0"
+			         Background="{StaticResource Bg1}"
+			         Classes="compact-control" />
+			<TextBox Grid.Column="1"
+			         Text="{Binding NewVersion, Mode=TwoWay}"
+			         PlaceholderText="latest"
+			         ToolTip.Tip="A tag, a branch, or empty for the latest version"
+			         VerticalContentAlignment="Center"
+			         CornerRadius="6"
+			         BorderThickness="0"
+			         Background="{StaticResource Bg1}"
+			         Classes="compact-control" />
+			<Button Grid.Column="2"
+			        Classes="btn compact-control"
+			        Command="{Binding AddCommand}"
+			        IsEnabled="{Binding !Busy}"
+			        ToolTip.Tip="Add it to the project, build it and load it">
+				<lucide:LucideIcon Kind="Plus"
+				                   Size="16"
+				                   StrokeWidth="2.5" />
+			</Button>
+		</Grid>
+
+		<ItemsControl ItemsSource="{Binding Cards}">
+			<ItemsControl.ItemTemplate>
+				<DataTemplate x:DataType="vm:ExtensionCardViewModel">
+					<Border Classes="card"
+					        Classes.off="{Binding !IsEnabled}">
+						<StackPanel>
+							<Grid ColumnDefinitions="*,Auto"
+							      ColumnSpacing="4">
+								<ToggleButton Grid.Column="0"
+								              Classes="hdr compact-control"
+								              IsChecked="{Binding Expanded, Mode=TwoWay}">
+									<ToolTip.Tip>
+										<StackPanel Spacing="2"
+										            MaxWidth="360">
+											<TextBlock Text="{Binding Name}"
+											           FontWeight="Bold" />
+											<TextBlock Text="{Binding Tooltip}"
+											           TextWrapping="Wrap"
+											           Foreground="{StaticResource TextMuted}" />
+										</StackPanel>
+									</ToolTip.Tip>
+									<Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto"
+									      ColumnSpacing="6">
+										<Border Grid.Column="0"
+										        Width="3"
+										        Height="14"
+										        CornerRadius="2"
+										        VerticalAlignment="Center"
+										        Background="{Binding AccentKey, Converter={StaticResource BrushFromKey}}" />
+										<lucide:LucideIcon Grid.Column="1"
+										                   Kind="{Binding IconKind}"
+										                   Size="14"
+										                   StrokeWidth="2.5"
+										                   VerticalAlignment="Center"
+										                   Foreground="{Binding AccentKey, Converter={StaticResource BrushFromKey}}" />
+										<TextBlock Grid.Column="2"
+										           Text="{Binding Name}"
+										           Classes="group name compact-text"
+										           VerticalAlignment="Center" />
+										<TextBlock Grid.Column="3"
+										           Text="{Binding VersionText}"
+										           Classes="hint compact-text" />
+										<TextBlock Grid.Column="4"
+										           Text="{Binding AuthorLine}"
+										           Classes="hint compact-text"
+										           TextTrimming="CharacterEllipsis" />
+										<TextBlock Grid.Column="6"
+										           Text="{Binding StatusLine}"
+										           Classes="hint compact-text"
+										           Foreground="{Binding StatusColor, Converter={StaticResource BrushFromKey}}" />
+									</Grid>
+								</ToggleButton>
+								<StackPanel Grid.Column="1"
+								            Orientation="Horizontal"
+								            Spacing="2"
+								            VerticalAlignment="Center">
+									<Button Classes="icon"
+									        Command="{Binding RecompileCommand}"
+									        IsEnabled="{Binding IsEnabled}"
+									        ToolTip.Tip="Rebuild and reload this extension">
+										<lucide:LucideIcon Kind="RefreshCw"
+										                   Size="14"
+										                   StrokeWidth="2.5" />
+									</Button>
+									<Button Classes="icon"
+									        Command="{Binding OpenFolderCommand}"
+									        ToolTip.Tip="Show the folder">
+										<lucide:LucideIcon Kind="FolderOpen"
+										                   Size="14"
+										                   StrokeWidth="2.5" />
+									</Button>
+									<Button Classes="icon danger"
+									        Command="{Binding RemoveCommand}"
+									        IsVisible="{Binding CanRemove}"
+									        ToolTip.Tip="Remove it from the project">
+										<lucide:LucideIcon Kind="Trash2"
+										                   Size="14"
+										                   StrokeWidth="2.5" />
+									</Button>
+								</StackPanel>
+							</Grid>
+
+							<!-- what went wrong is visible without opening the card -->
+							<TextBlock Text="{Binding Error}"
+							           Classes="hint compact-text"
+							           Foreground="{StaticResource Red}"
+							           TextWrapping="Wrap"
+							           Margin="17,0,4,4"
+							           ToolTip.Tip="{Binding Error}"
+							           IsVisible="{Binding HasError}" />
+
+							<elements:AnimatedReveal IsExpanded="{Binding Expanded}">
+								<StackPanel Margin="10,4,4,2">
+									<Grid ColumnDefinitions="120,*"
+									      ColumnSpacing="6"
+									      Margin="0,0,0,3">
+										<TextBlock Text="Enabled"
+										           Classes="lbl compact-text" />
+										<elements:BoolBox Grid.Column="1"
+										                  Value="{Binding EnabledValue, Mode=TwoWay}"
+										                  IsEnabled="{Binding CanToggle}"
+										                  ToolTip.Tip="Turn the extension on or off for this project"
+										                  Classes="compact-field" />
+									</Grid>
+									<Grid ColumnDefinitions="120,*"
+									      ColumnSpacing="6"
+									      Margin="0,0,0,3"
+									      IsVisible="{Binding HasDescription}">
+										<TextBlock Text="Description"
+										           Classes="lbl compact-text" />
+										<TextBlock Grid.Column="1"
+										           Text="{Binding Description}"
+										           Classes="value compact-text"
+										           TextWrapping="Wrap"
+										           TextTrimming="None" />
+									</Grid>
+									<Grid ColumnDefinitions="120,*,Auto"
+									      ColumnSpacing="6"
+									      Margin="0,0,0,3">
+										<TextBlock Text="{Binding SourceLabel}"
+										           Classes="lbl compact-text" />
+										<TextBlock Grid.Column="1"
+										           Text="{Binding Source}"
+										           Classes="value compact-text"
+										           ToolTip.Tip="{Binding Source}" />
+										<StackPanel Grid.Column="2"
+										            Orientation="Horizontal"
+										            Spacing="2">
+											<Button Classes="icon"
+											        Command="{Binding UseLocalFolderCommand}"
+											        IsVisible="{Binding !IsLocal}"
+											        ToolTip.Tip="Build it from a folder on this computer">
+												<lucide:LucideIcon Kind="FolderInput"
+												                   Size="14"
+												                   StrokeWidth="2.5" />
+											</Button>
+											<Button Classes="icon"
+											        Command="{Binding UseRepositoryCommand}"
+											        IsVisible="{Binding CanUseRepository}"
+											        ToolTip.Tip="Stop using the local folder and go back to the repository">
+												<lucide:LucideIcon Kind="Undo2"
+												                   Size="14"
+												                   StrokeWidth="2.5" />
+											</Button>
+										</StackPanel>
+									</Grid>
+									<Grid ColumnDefinitions="120,*"
+									      ColumnSpacing="6"
+									      Margin="0,0,0,3"
+									      IsVisible="{Binding !IsLocal}">
+										<TextBlock Text="Requested version"
+										           Classes="lbl compact-text" />
+										<TextBlock Grid.Column="1"
+										           Text="{Binding Requested}"
+										           Classes="value compact-text" />
+									</Grid>
+									<Grid ColumnDefinitions="120,*"
+									      ColumnSpacing="6"
+									      Margin="0,0,0,3"
+									      IsVisible="{Binding HasCommit}">
+										<TextBlock Text="Commit"
+										           Classes="lbl compact-text" />
+										<TextBlock Grid.Column="1"
+										           Text="{Binding Commit}"
+										           FontFamily="FiraCode Nerd Font,Consolas,monospace"
+										           Classes="value compact-text" />
+									</Grid>
+									<Grid ColumnDefinitions="120,*"
+									      ColumnSpacing="6"
+									      Margin="0,0,0,3">
+										<TextBlock Text="Id"
+										           Classes="lbl compact-text" />
+										<TextBlock Grid.Column="1"
+										           Text="{Binding Id}"
+										           FontFamily="FiraCode Nerd Font,Consolas,monospace"
+										           Classes="value compact-text" />
+									</Grid>
+									<Grid ColumnDefinitions="120,*"
+									      ColumnSpacing="6"
+									      Margin="0,0,0,3"
+									      IsVisible="{Binding HasEditorTools}">
+										<TextBlock Text="Editor tools"
+										           Classes="lbl compact-text" />
+										<StackPanel Grid.Column="1"
+										            Orientation="Horizontal"
+										            Spacing="6"
+										            Margin="0,5,0,0">
+											<TextBlock Text="{Binding EditorText}"
+											           Classes="compact-text" />
+											<TextBlock Text="{Binding EditorMessage}"
+											           Classes="hint compact-text"
+											           IsVisible="{Binding HasEditorMessage}"
+											           TextTrimming="CharacterEllipsis" />
+										</StackPanel>
+									</Grid>
+								</StackPanel>
+							</elements:AnimatedReveal>
+						</StackPanel>
+					</Border>
+				</DataTemplate>
+			</ItemsControl.ItemTemplate>
+		</ItemsControl>
+	</StackPanel>
+</UserControl>

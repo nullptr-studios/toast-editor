@@ -1,0 +1,16 @@
+name = "Toast Editor"
+author = "nullptr Studios"
+id = "com.nullptr.toast.editor"
+namespace = "editor"
+version = [1, 0, 0]
+
+dependencies = []
+
+[Metadata]
+color = "Orange"
+icon = "pencil-ruler"
+description = "Official editor for Toast Engine v2 and v3"
+
+[Config]
+order = 90
+after_dependencies = true
