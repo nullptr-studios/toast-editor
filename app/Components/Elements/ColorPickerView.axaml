@@ -1,0 +1,285 @@
+<!--
+ * @file ColorPickerView.axaml
+ * @author Xein
+ * @date 24 Dec 2026
+-->
+
+<t:ToolView xmlns="https://github.com/avaloniaui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:t="using:editor.Tools"
+            xmlns:elements="using:editor.Components.Elements"
+            xmlns:lucide="using:Lucide.Avalonia"
+            x:Class="editor.Components.Elements.ColorPickerView"
+            Width="480">
+
+	<t:ToolView.Styles>
+		<Style Selector="TextBlock.value">
+			<Setter Property="FontFamily" Value="FiraCode Nerd Font,Consolas,monospace" />
+			<Setter Property="HorizontalAlignment" Value="Right" />
+		</Style>
+		<Style Selector="Grid.values TextBlock.head">
+			<Setter Property="HorizontalAlignment" Value="Right" />
+		</Style>
+		<Style Selector="TextBlock.channel">
+			<Setter Property="FontWeight" Value="SemiBold" />
+		</Style>
+		<Style Selector="StackPanel.fields">
+			<Setter Property="Spacing" Value="8" />
+			<Setter Property="VerticalAlignment" Value="Center" />
+		</Style>
+
+		<!-- palette -->
+		<Style Selector="Button.swatch">
+			<Setter Property="Height" Value="53" />
+			<Setter Property="MinHeight" Value="0" />
+			<Setter Property="Padding" Value="0" />
+			<Setter Property="CornerRadius" Value="4" />
+			<Setter Property="BorderThickness" Value="2" />
+			<Setter Property="BorderBrush" Value="Transparent" />
+			<Setter Property="HorizontalAlignment" Value="Stretch" />
+			<Setter Property="Cursor" Value="Hand" />
+			<Setter Property="Template">
+				<ControlTemplate>
+					<Border Background="{TemplateBinding Background}"
+					        BorderBrush="{TemplateBinding BorderBrush}"
+					        BorderThickness="{TemplateBinding BorderThickness}"
+					        CornerRadius="{TemplateBinding CornerRadius}" />
+				</ControlTemplate>
+			</Setter>
+		</Style>
+		<!-- greys need an outline -->
+		<Style Selector="Button.swatch.neutral">
+			<Setter Property="BorderBrush" Value="{StaticResource Bg5}" />
+		</Style>
+		<Style Selector="Button.swatch:pointerover, Button.swatch:focus-visible">
+			<Setter Property="BorderBrush" Value="{StaticResource TextMuted}" />
+		</Style>
+		<Style Selector="Button.swatch.selected">
+			<Setter Property="BorderBrush" Value="{StaticResource Text}" />
+		</Style>
+	</t:ToolView.Styles>
+
+	<StackPanel Spacing="6">
+		<Grid ColumnDefinitions="88,*,136"
+		      ColumnSpacing="12"
+		      Height="70">
+			<!-- new color over the one the picker -->
+			<Border CornerRadius="6"
+			        ClipToBounds="True">
+				<Panel>
+					<Border x:Name="Checker" />
+					<Grid RowDefinitions="2*,*">
+						<Border x:Name="NewColor" />
+						<Button x:Name="OldColor"
+						        Grid.Row="1"
+						        Padding="0"
+						        CornerRadius="0"
+						        Cursor="Hand"
+						        HorizontalAlignment="Stretch"
+						        VerticalAlignment="Stretch"
+						        ToolTip.Tip="Previous color, click to go back">
+							<Button.Template>
+								<ControlTemplate>
+									<Border Background="{TemplateBinding Background}" />
+								</ControlTemplate>
+							</Button.Template>
+						</Button>
+					</Grid>
+				</Panel>
+			</Border>
+
+			<Grid Grid.Column="1"
+			      Classes="values"
+			      ColumnDefinitions="*,1.3*,*,*"
+			      RowDefinitions="Auto,Auto,Auto,Auto"
+			      RowSpacing="2"
+			      VerticalAlignment="Center">
+				<TextBlock Classes="head" Text="RGB" ToolTip.Tip="Stored value, with the intensity" />
+				<TextBlock Classes="head" Grid.Column="1" Text="RGB 8-bit" />
+				<TextBlock Classes="head" Grid.Column="2" Text="HSV" />
+				<TextBlock Classes="head" Grid.Column="3" Text="Lab" />
+				<TextBlock x:Name="FloatR" Classes="value" Grid.Row="1" />
+				<TextBlock x:Name="FloatG" Classes="value" Grid.Row="2" />
+				<TextBlock x:Name="FloatB" Classes="value" Grid.Row="3" />
+				<TextBlock x:Name="ByteR" Classes="value" Grid.Row="1" Grid.Column="1" />
+				<TextBlock x:Name="ByteG" Classes="value" Grid.Row="2" Grid.Column="1" />
+				<TextBlock x:Name="ByteB" Classes="value" Grid.Row="3" Grid.Column="1" />
+				<TextBlock x:Name="ValueH" Classes="value" Grid.Row="1" Grid.Column="2" />
+				<TextBlock x:Name="ValueS" Classes="value" Grid.Row="2" Grid.Column="2" />
+				<TextBlock x:Name="ValueV" Classes="value" Grid.Row="3" Grid.Column="2" />
+				<TextBlock x:Name="ValueL" Classes="value" Grid.Row="1" Grid.Column="3" />
+				<TextBlock x:Name="ValueLabA" Classes="value" Grid.Row="2" Grid.Column="3" />
+				<TextBlock x:Name="ValueLabB" Classes="value" Grid.Row="3" Grid.Column="3" />
+			</Grid>
+
+			<!-- hex -->
+			<Border Grid.Column="2"
+			        Background="{StaticResource Bg1}"
+			        CornerRadius="6"
+			        Height="30"
+			        VerticalAlignment="Center">
+				<Grid ColumnDefinitions="Auto,*,Auto">
+					<TextBlock Classes="value muted"
+					           FontSize="14"
+					           Margin="10,0,0,0"
+					           Text="#" />
+					<TextBox x:Name="Hex"
+					         Grid.Column="1"
+					         FontFamily="FiraCode Nerd Font,Consolas,monospace"
+					         FontSize="14"
+					         LetterSpacing="1"
+					         MinHeight="0"
+					         Padding="4,0"
+					         BorderThickness="0"
+					         VerticalAlignment="Stretch"
+					         VerticalContentAlignment="Center"
+					         ToolTip.Tip="Hex value, Enter to apply">
+						<TextBox.Resources>
+							<SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+							<SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+							<SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+							<Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
+						</TextBox.Resources>
+					</TextBox>
+					<Button x:Name="CopyHex"
+					        Grid.Column="2"
+					        Classes="compact-control compact-icon"
+					        Background="Transparent"
+					        CornerRadius="4"
+					        Margin="0,0,2,0"
+					        HorizontalContentAlignment="Center"
+					        VerticalContentAlignment="Center"
+					        ToolTip.Tip="Copy the hex value">
+						<lucide:LucideIcon x:Name="CopyIcon"
+						                   Kind="Copy"
+						                   Size="14"
+						                   StrokeWidth="2.5" />
+					</Button>
+				</Grid>
+			</Border>
+			<TextBlock x:Name="HexError"
+			           Classes="bad"
+			           Grid.Column="2"
+			           FontSize="11"
+			           Margin="10,0,0,0"
+			           VerticalAlignment="Bottom"
+			           IsVisible="False"
+			           Text="Not a hex color" />
+		</Grid>
+
+		<t:ToolTabs x:Name="Tabs">
+			<TabItem x:Name="RgbTab" Header="RGB">
+				<Panel Height="230">
+					<Panel.Styles>
+						<Style Selector="Grid.row">
+							<Setter Property="Height" Value="{StaticResource CompactControlHeight}" />
+						</Style>
+						<Style Selector="elements|ColorTrack">
+							<Setter Property="Margin" Value="0,0,8,0" />
+						</Style>
+					</Panel.Styles>
+					<StackPanel x:Name="RgbRows"
+					            Spacing="10"
+					            VerticalAlignment="Center">
+						<Grid Classes="row" ColumnDefinitions="18,*,72">
+							<TextBlock Classes="channel muted" Text="R" />
+							<elements:ColorTrack x:Name="TrackR" Grid.Column="1" Channel="Red" />
+							<elements:DragFloatBox x:Name="BoxR" Grid.Column="2" Classes="compact-field" />
+						</Grid>
+						<Grid Classes="row" ColumnDefinitions="18,*,72">
+							<TextBlock Classes="channel muted" Text="G" />
+							<elements:ColorTrack x:Name="TrackG" Grid.Column="1" Channel="Green" />
+							<elements:DragFloatBox x:Name="BoxG" Grid.Column="2" Classes="compact-field" />
+						</Grid>
+						<Grid Classes="row" ColumnDefinitions="18,*,72">
+							<TextBlock Classes="channel muted" Text="B" />
+							<elements:ColorTrack x:Name="TrackB" Grid.Column="1" Channel="Blue" />
+							<elements:DragFloatBox x:Name="BoxB" Grid.Column="2" Classes="compact-field" />
+						</Grid>
+						<Grid x:Name="RgbAlpha" Classes="row" ColumnDefinitions="18,*,72">
+							<TextBlock Classes="channel muted" Text="A" />
+							<elements:ColorTrack x:Name="TrackA" Grid.Column="1" Channel="Alpha" />
+							<elements:DragFloatBox x:Name="BoxA" Grid.Column="2" Classes="compact-field" />
+						</Grid>
+					</StackPanel>
+				</Panel>
+			</TabItem>
+
+			<TabItem x:Name="HsvTab" Header="HSV">
+				<Grid Height="230"
+				      ColumnDefinitions="230,*"
+				      ColumnSpacing="16">
+					<elements:HueDisc x:Name="Disc" />
+					<StackPanel Grid.Column="1" Classes="fields">
+						<Grid ColumnDefinitions="18,*">
+							<TextBlock Classes="channel muted" Text="H" />
+							<elements:DragFloatBox x:Name="BoxH" Grid.Column="1" Classes="compact-field" Unit="°" />
+						</Grid>
+						<Grid ColumnDefinitions="18,*">
+							<TextBlock Classes="channel muted" Text="S" />
+							<elements:DragFloatBox x:Name="BoxS" Grid.Column="1" Classes="compact-field" />
+						</Grid>
+						<Grid ColumnDefinitions="18,*">
+							<TextBlock Classes="channel muted" Text="V" />
+							<elements:DragFloatBox x:Name="BoxV" Grid.Column="1" Classes="compact-field" />
+						</Grid>
+						<Grid x:Name="HsvAlpha" ColumnDefinitions="18,*">
+							<TextBlock Classes="channel muted" Text="A" />
+							<elements:DragFloatBox x:Name="BoxHsvA" Grid.Column="1" Classes="compact-field" />
+						</Grid>
+					</StackPanel>
+				</Grid>
+			</TabItem>
+
+			<TabItem x:Name="LabTab" Header="Lab">
+				<Grid Height="230"
+				      ColumnDefinitions="230,18,*"
+				      ColumnSpacing="8">
+					<elements:LabPlane x:Name="Plane" />
+					<elements:ColorTrack x:Name="TrackL"
+					                     Grid.Column="1"
+					                     Channel="Lightness"
+					                     Orientation="Vertical" />
+					<StackPanel Grid.Column="2" Classes="fields" Margin="4,0,0,0">
+						<Grid ColumnDefinitions="18,*">
+							<TextBlock Classes="channel muted" Text="L" />
+							<elements:DragFloatBox x:Name="BoxL" Grid.Column="1" Classes="compact-field" />
+						</Grid>
+						<Grid ColumnDefinitions="18,*">
+							<TextBlock Classes="channel muted" Text="a" />
+							<elements:DragFloatBox x:Name="BoxLabA" Grid.Column="1" Classes="compact-field" />
+						</Grid>
+						<Grid ColumnDefinitions="18,*">
+							<TextBlock Classes="channel muted" Text="b" />
+							<elements:DragFloatBox x:Name="BoxLabB" Grid.Column="1" Classes="compact-field" />
+						</Grid>
+						<Grid x:Name="LabAlpha" ColumnDefinitions="18,*">
+							<TextBlock Classes="channel muted" Text="A" />
+							<elements:DragFloatBox x:Name="BoxAlphaLab" Grid.Column="1" Classes="compact-field" />
+						</Grid>
+					</StackPanel>
+				</Grid>
+			</TabItem>
+
+			<TabItem x:Name="PaletteTab" Header="Palette">
+				<StackPanel x:Name="PaletteRows"
+				            Height="230"
+				            Spacing="6" />
+			</TabItem>
+		</t:ToolTabs>
+
+		<!-- hdr -->
+		<Grid x:Name="IntensityRow"
+		      ColumnDefinitions="Auto,*"
+		      ColumnSpacing="10">
+			<TextBlock Classes="muted" Text="Intensity" />
+			<elements:SliderBox x:Name="IntensitySlider"
+			                    Grid.Column="1"
+			                    Classes="compact-field"
+			                    Minimum="1"
+			                    Maximum="10"
+			                    Value="1"
+			                    Unit="x"/>
+		</Grid>
+	</StackPanel>
+</t:ToolView>

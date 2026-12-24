@@ -44,6 +44,23 @@
 		</Border>
 	</Design.PreviewWith>
 
+	<ControlTheme x:Key="ColorPickerFlyout"
+	              TargetType="FlyoutPresenter">
+		<Setter Property="Template">
+			<ControlTemplate>
+				<Border Background="{StaticResource Bg2}"
+				        BorderBrush="{StaticResource Bg5}"
+				        BorderThickness="1"
+				        CornerRadius="8"
+				        ClipToBounds="True">
+					<ContentPresenter Name="PART_ContentPresenter"
+					                  Content="{TemplateBinding Content}"
+					                  ContentTemplate="{TemplateBinding ContentTemplate}" />
+				</Border>
+			</ControlTemplate>
+		</Setter>
+	</ControlTheme>
+
 	<ControlTheme x:Key="{x:Type elements:ColorBoxBase}"
 	              TargetType="elements:ColorBoxBase">
 		<Setter Property="FontFamily"

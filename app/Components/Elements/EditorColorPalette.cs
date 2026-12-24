@@ -20,8 +20,8 @@ namespace editor.Components.Elements;
 /**
  * @brief IColorPalette over the brushes in EditorColors.axaml: Red, Green, Blue, Magenta, Orange, Yellow, Cyan, Beige, each plain, Dark and Bright
  *
- * The color pickers in ColorBoxBase show it as swatches, so picking an editor color gives you exactly
- * the theme value. Resolve() is also the quickest way to get a theme Color (not a brush) in code.
+ * ColorPickerView shows it as swatches along with Neutrals, so picking an editor color gives you
+ * exactly the theme value. Resolve() is also the quickest way to get a theme Color (not a brush) in code.
  *
  * @code
  * var bg = new SolidColorBrush(EditorColorPalette.Resolve("Bg1"));
@@ -30,6 +30,7 @@ namespace editor.Components.Elements;
  */
 public sealed class EditorColorPalette : IColorPalette {
 	public static readonly string[] Hues = ["Red", "Green", "Blue", "Magenta", "Orange", "Yellow", "Cyan", "Beige"];
+	public static readonly string[] Neutrals = ["Bg1", "Bg2", "Bg3", "Bg4", "Bg5", "TextMuted", "Text"];
 	private static readonly string[] s_shadePrefixes = ["", "Dark", "Bright"];
 
 	public static EditorColorPalette Instance { get; } = new();

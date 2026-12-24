@@ -122,13 +122,11 @@
 												</ControlTemplate>
 											</Button.Template>
 											<Button.Flyout>
-												<Flyout Placement="BottomEdgeAlignedLeft">
-													<ColorView Color="{Binding Color, Mode=TwoWay}"
-													           Palette="{x:Static elements:EditorColorPalette.Instance}"
-													           IsAlphaEnabled="False"
-													           IsAlphaVisible="False"
-													           IsColorPaletteVisible="True"
-													           SelectedIndex="1" />
+												<Flyout Placement="BottomEdgeAlignedLeft"
+												        FlyoutPresenterTheme="{StaticResource ColorPickerFlyout}">
+													<elements:ColorPickerView Color="{Binding Color, Mode=TwoWay}"
+													                          HasAlpha="False"
+													                          Maximum="1" />
 												</Flyout>
 											</Button.Flyout>
 										</Button>
