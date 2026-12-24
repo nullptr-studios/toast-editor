@@ -7,6 +7,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:editor.Workspace"
+        xmlns:install="using:editor.Install"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
@@ -135,9 +136,17 @@
 
 			<!-- Menu -->
 			<Menu DockPanel.Dock="Left">
-				<MenuItem Header="T_oast Engine"
-				          Foreground="{StaticResource Red}"
+				<MenuItem Foreground="{StaticResource Red}"
 				          FontWeight="Bold">
+					<MenuItem.Header>
+						<StackPanel Orientation="Horizontal"
+						            Spacing="6">
+							<AccessText Text="T_oast Engine" />
+							<TextBlock Text="{x:Static install:SdkManager.VersionLabel}"
+							           Foreground="{StaticResource TextMuted}"
+							           FontWeight="Normal" />
+						</StackPanel>
+					</MenuItem.Header>
 					<MenuItem Header="_Project settings"
 					          FontWeight="Normal"
 					          Command="{Binding OpenProjectSettingsCommand}"

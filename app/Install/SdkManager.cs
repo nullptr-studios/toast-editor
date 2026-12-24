@@ -164,8 +164,10 @@ public static partial class SdkManager {
 
 	public static string? CurrentPath => CustomPath ?? (CurrentVersion is { } v ? VersionFolder(v) : null);
 
-	public static string Label =>
-		IsCustom ? "Toast Engine CUSTOM" : CurrentVersion is { } v ? $"Toast Engine v{v}" : "Toast Engine (no SDK installed)";
+	public static string Label => VersionLabel is { Length: > 0 } version ? $"Toast Engine {version}" : "Toast Engine (no SDK installed)";
+
+	/// CUSTOM for a custom SDK, v3.1.0 style for a downloaded one, empty when there is none
+	public static string VersionLabel => IsCustom ? "CUSTOM" : CurrentVersion is { } v ? $"v{v}" : "";
 
 	/**
 	 * @brief Switches to a downloaded SDK and clears any custom selection

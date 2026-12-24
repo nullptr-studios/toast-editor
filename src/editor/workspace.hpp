@@ -34,6 +34,7 @@
 
 namespace toast {
 
+class Node3D;
 class WorkspaceAccess;
 using Ray = editor::Ray;    ///< Shorthand for editor::Ray
 
