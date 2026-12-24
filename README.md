@@ -27,6 +27,8 @@ their node types and assets, their settings, their viewport.
   own tools.
 - **Play in place.** Play, simulate or play in a separate window. Play runs a
   clone, so what you change while playing never touches the scene.
+- **Debug.** Breakpoints and stepping in C++ and Lua from your own code editor,
+  through the SDK's [toast-dap](https://docs.nullptr.es/tools_toast_dap.html).
 - **Assets.** An asset browser over every content folder and the read-only
   `core://` folders of the engine and extensions, with importing and
   thumbnails. Data assets get their own editor, and so do their schemas.

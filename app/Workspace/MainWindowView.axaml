@@ -63,6 +63,13 @@
 			<!-- Window buttons -->
 			<StackPanel DockPanel.Dock="Right"
 			            Orientation="Horizontal">
+				<TextBlock Text="DAP Attached"
+				           IsVisible="{Binding DebuggerAttached}"
+				           Foreground="{StaticResource Red}"
+				           FontSize="12"
+				           FontWeight="Bold"
+				           Margin="10,0"
+				           VerticalAlignment="Center"/>
 				<!-- Git status -->
 				<Button Command="{Binding OpenCommitCommand}"
 				        IsVisible="{Binding GitState.IsAvailable}"

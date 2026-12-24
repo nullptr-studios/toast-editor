@@ -101,6 +101,6 @@ internal sealed class Program {
 
 		builder = builder.With(win32);
 
-		return builder.LogToTrace();
+		return System.Diagnostics.Debugger.IsAttached ? builder.LogToTrace() : builder;
 	}
 }

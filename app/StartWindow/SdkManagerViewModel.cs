@@ -87,7 +87,7 @@ public partial class SdkManagerViewModel : ViewModelBase {
 	public ObservableCollection<SdkEntry> Entries { get; } = [];
 
 	public SdkManagerViewModel() {
-		Current = "Toast Engine v3.1.0";
+		Current = "Toast Engine v3.1.0 (axolotl)";
 		Update = new SdkRelease(new Version(3, 2, 0), "toast-sdk-3.2.0-windows-x64.zip", "");
 		Entries.Add(new SdkEntry { Title = "v3.2.0", Subtitle = "Not downloaded", Version = new Version(3, 2, 0) });
 		Entries.Add(new SdkEntry { Title = "v3.1.0", Subtitle = "Downloaded", Version = new Version(3, 1, 0), IsInstalled = true, IsSelected = true });

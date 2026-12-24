@@ -57,7 +57,12 @@ public static class ExtensionReload {
 			LoaderTask.Do("Stop the game", async log => {
 				// a reload only carries edit workspaces over, so a running game would be dropped under the
 				// app's feet; stop it first, then wait two tick round trips so the engine has destroyed it
-				if (!WorkspaceViewModel.AnyPlayActive) return;
+				if (!WorkspaceViewModel.AnyPlayActive) {
+					// scripts also run while editing
+					// one stopped there waits until the debugger resumes from a breakpoint
+					await ScriptDebugger.WaitUntilRunning(() => log("Waiting for the debugger: a script is stopped at a breakpoint"));
+					return;
+				}
 				log("Stopping play mode");
 				await Dispatcher.UIThread.InvokeAsync(WorkspaceViewModel.StopAllPlay);
 				await Task.Run(() => {

@@ -60,6 +60,8 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable {
 	private readonly LayoutFile m_defaultLayout;
 	private readonly DockFactory m_dockFactory;
 	private readonly ToastEngine m_toast;
+	private readonly DispatcherTimer m_debuggerPoll = new() { Interval = TimeSpan.FromMilliseconds(250) };
+	[ObservableProperty] private bool m_debuggerAttached;
 	private readonly ToastZoneFactory m_toastZoneFactory;
 	private ProjectSettingsWindow? m_projectSettingsWindow;
 	private CommitWindow? m_commitWindow;
@@ -172,6 +174,9 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable {
 
 		WorkspaceViewModel.PlayModeChanged += OnPlayModeChanged;
 
+		m_debuggerPoll.Tick += (_, _) => PollDebugger();
+		m_debuggerPoll.Start();
+
 		m_autosave = new AutosaveService(EnumerateAutosavables);
 	}
 
@@ -189,6 +194,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable {
 	public void Dispose() {
 		if (ReferenceEquals(Current, this)) Current = null;
 		m_autosave.Stop();
+		m_debuggerPoll.Stop();
 		m_projectSettingsWindow?.Close();
 		m_projectSettingsWindow = null;
 		m_commitWindow?.Close();
@@ -228,6 +234,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable {
 		SaveCurrentNodeAsCommand.NotifyCanExecuteChanged();
 		SaveAllNodesCommand.NotifyCanExecuteChanged();
 		PlayCommand.NotifyCanExecuteChanged();
+		SimulateCommand.NotifyCanExecuteChanged();
 		PlayInWindowCommand.NotifyCanExecuteChanged();
 		NewNodeCommand.NotifyCanExecuteChanged();
 		OpenNodeFileCommand.NotifyCanExecuteChanged();
@@ -858,11 +865,13 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable {
 
 		switch (await new UnsavedChangesModal(items).ShowDialog<UnsavedChangesResult>(owner)) {
 			case UnsavedChangesResult.SaveAll:
-				// canceling keeps the editor open
-				foreach (var item in items)
-					if (!await item.Save())
-						return false;
-				return true;
+				return await ScriptDebugger.RunWithoutStops(async () => {
+					// canceling keeps the editor open
+					foreach (var item in items)
+						if (!await item.Save())
+							return false;
+					return true;
+				}, WorkspaceViewModel.AnyPlayActive);
 			case UnsavedChangesResult.DiscardAll:
 				foreach (var item in items) item.Discard();
 				return true;
@@ -1176,6 +1185,11 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable {
 			ws.TogglePlayCommand.Execute(null);
 	}
 
+	/** @brief Shows if a debugger is attached or not */
+	private void PollDebugger() {
+		DebuggerAttached = ScriptDebugger.Attached;
+	}
+
 	[RelayCommand(CanExecute = nameof(CanSimulate))]
 	private void Simulate() {
 		if (m_dockFactory.ActiveWorkspace is { } ws)
@@ -1261,7 +1275,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable {
 
 		// the SDK carries tools and a dummy extension that a player never needs. Symbols ship only in the
 		// development build, and dotfiles never. Everything below copies through Ships() so this is the single filter
-		var notShipped = new[] { "packer", "unpacker", "pack_viewer", "reflection_generator", "com_toast_dummy" };
+		var notShipped = new[] { "packer", "unpacker", "pack_viewer", "reflection_generator", "com_toast_dummy", "toast-dap" };
 		bool Ships(string file) {
 			var name = Path.GetFileName(file);
 			// dotfiles (.clang-format and the like, left in an SDK built from source) are never game files
@@ -1275,7 +1289,9 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable {
 			if (!File.Exists(Path.Combine(sdkBin, $"log_server{exeExt}")))
 				Log.Warn($"the SDK ({sdkBin}) has no log_server{exeExt}, so the exported game won't keep logs");
 			await Task.Run(() => {
-				foreach (var file in Directory.EnumerateFiles(sdkBin)) {
+				// an SDK keeps its symbols in pdb/, a game has them next to the DLLs
+				var symbols = Path.Combine(sdkBin, "pdb");
+				foreach (var file in Directory.EnumerateFiles(sdkBin).Concat(Directory.Exists(symbols) ? Directory.EnumerateFiles(symbols) : [])) {
 					if (!Ships(file)) continue;
 					log($"  copy {Path.GetFileName(file)}");
 					File.Copy(file, Path.Combine(outputDir, Path.GetFileName(file)), true);

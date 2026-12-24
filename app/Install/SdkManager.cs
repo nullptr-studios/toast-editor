@@ -166,8 +166,10 @@ public static partial class SdkManager {
 
 	public static string Label => VersionLabel is { Length: > 0 } version ? $"Toast Engine {version}" : "Toast Engine (no SDK installed)";
 
+	public static string VersionLabel => EngineLabel is { Length: > 0 } engine ? $"{engine} ({BuildInfo.ReleaseName ?? "CUSTOM"})" : "";
+
 	/// CUSTOM for a custom SDK, v3.1.0 style for a downloaded one, empty when there is none
-	public static string VersionLabel => IsCustom ? "CUSTOM" : CurrentVersion is { } v ? $"v{v}" : "";
+	private static string EngineLabel => IsCustom ? "CUSTOM" : CurrentVersion is { } v ? $"v{v}" : "";
 
 	/**
 	 * @brief Switches to a downloaded SDK and clears any custom selection

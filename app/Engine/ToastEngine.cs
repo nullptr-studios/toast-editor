@@ -237,6 +237,8 @@ public partial class ToastEngine : IDisposable {
 
 		ExtensionEvents.StartEarly();
 		toast_init();
+		// before the first tick because something can break on the init
+		ScriptDebugger.Start(ProjectPath);
 		// Phase 3: editor-side state that reads what init produced: settings,
 		// generated Lua stubs, reflection JSON and core:// mounts. The order
 		// matters; reflection feeds the asset type registry the browser uses.
@@ -339,6 +341,8 @@ public partial class ToastEngine : IDisposable {
 	 */
 	public void Dispose() {
 		IsEngineReady = false;
+		// a script stopped at a breakpoint stops ticking
+		ScriptDebugger.Stop();
 		Extensions.EditorExtensionManager.Instance.UnloadAll();
 		m_cancellationSource.Cancel();
 		m_tickTask.Wait();
@@ -506,6 +510,32 @@ public partial class ToastEngine : IDisposable {
 			work();
 			return true;
 		});
+	}
+
+	/**
+	 * @brief Like OnTickThread(), but while a script is stopped at a breakpoint it leaves the work queued and returns
+	 *
+	 * A stopped script holds the tick thread for as long as the user looks at it. The UI thread can't wait for that,
+	 * the Stop button would freeze with it. For work nobody needs the result of.
+	 * @param work  Code that calls into the engine, must not throw
+	 * @threadsafe
+	 */
+	private static void OnTickThreadOrLater(Action work) {
+		var engine = s_instance;
+		if (engine is null || !engine.m_ticking || Environment.CurrentManagedThreadId == engine.m_tickThreadId) {
+			work();
+			return;
+		}
+
+		// not disposed
+		var finished = new ManualResetEventSlim(false);
+		engine.m_tickQueue.Enqueue(new TickWork(() => {
+			work();
+			finished.Set();
+		}, finished.Set));
+		if (!engine.m_ticking) engine.CancelPendingTickWork();
+		while (!finished.Wait(50))
+			if (ScriptDebugger.IsStopped) return;
 	}
 
 	/**
@@ -861,7 +891,7 @@ public partial class ToastEngine : IDisposable {
 	private static partial void toast_reload_manifest();
 
 	public static void ReloadManifest() {
-		OnTickThread(toast_reload_manifest);
+		OnTickThreadOrLater(toast_reload_manifest);
 	}
 
 	[LibraryImport(EngineLib)]
@@ -875,7 +905,7 @@ public partial class ToastEngine : IDisposable {
 	private static partial uint toast_max_tick_rate();
 
 	public static void ReloadProjectSettings() {
-		if (IsEngineReady) OnTickThread(toast_reload_project_settings);
+		if (IsEngineReady) OnTickThreadOrLater(toast_reload_project_settings);
 	}
 
 	/**

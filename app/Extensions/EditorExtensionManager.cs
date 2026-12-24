@@ -87,6 +87,7 @@ public sealed class EditorExtensionManager {
 	private readonly Dictionary<string, Timer> m_nativeDebounce = [];
 	private long m_nativeQuietUntil;
 	private bool m_nativeBusy;
+	private readonly HashSet<string> m_nativePending = [];
 	private readonly SemaphoreSlim m_buildGate = new(1, 1);
 	private int m_generation;
 
@@ -570,27 +571,43 @@ public sealed class EditorExtensionManager {
 	}
 
 	/**
-	 * @brief Runs one watcher-triggered recompile, unless one is already running
+	 * @brief Runs one watcher-triggered recompile, or adds the extension to the one that's about to run
 	 *
-	 * A change that lands while a recompile runs is dropped rather than queued; save again once it's done.
+	 * While a script is stopped at a breakpoint the recompile waits, and extensions saved meanwhile join it. A
+	 * change that lands while a recompile runs is dropped rather than queued; save again once it's done.
 	 *
 	 * @param id  Extension id
 	 */
 	private void RecompileNative(string id) {
 		lock (m_lock) {
 			if (m_nativeDebounce.Remove(id, out var timer)) timer.Dispose();
+			m_nativePending.Add(id);
 			if (m_nativeBusy) return;
 			m_nativeBusy = true;
 		}
-		Interlocked.Exchange(ref m_nativeQuietUntil, long.MaxValue);
-		try {
-			Log.Info($"Sources of {id} changed, recompiling");
-			if (!ExtensionCommands.Recompile([id])) Log.Warn($"{id} failed to recompile, the old build keeps running");
-		} catch (Exception ex) {
-			Log.Error($"Recompiling {id} failed: {ex.Message}");
-		} finally {
-			Interlocked.Exchange(ref m_nativeQuietUntil, Environment.TickCount64 + 2000);
-			lock (m_lock) m_nativeBusy = false;
+		ScriptDebugger.WaitUntilRunning(() =>
+			Log.Info($"Sources of {id} changed, recompiling once the debugger lets go: a script is stopped at a breakpoint")).Wait();
+		while (true) {
+			string[] ids;
+			lock (m_lock) {
+				if (!ToastEngine.IsEngineReady) m_nativePending.Clear(); // the project closed while we waited
+				ids = [.. m_nativePending];
+				m_nativePending.Clear();
+				if (ids.Length == 0) {
+					m_nativeBusy = false;
+					return;
+				}
+			}
+			Interlocked.Exchange(ref m_nativeQuietUntil, long.MaxValue);
+			var names = string.Join(", ", ids);
+			try {
+				Log.Info($"Sources of {names} changed, recompiling");
+				if (!ExtensionCommands.Recompile(ids)) Log.Warn($"{names} failed to recompile, the old build keeps running");
+			} catch (Exception ex) {
+				Log.Error($"Recompiling {names} failed: {ex.Message}");
+			} finally {
+				Interlocked.Exchange(ref m_nativeQuietUntil, Environment.TickCount64 + 2000);
+			}
 		}
 	}
 
