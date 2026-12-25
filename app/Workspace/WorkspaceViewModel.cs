@@ -179,6 +179,12 @@ public partial class WorkspaceViewModel : Document, IAutosavable, IDisposable {
 	public string? BackingUri { get; private set; }
 	public string? BackingAssetUid { get; private set; }
 
+	private DateTime m_fileTime;
+
+	public bool IsFileChanged => FileTime() != m_fileTime;
+
+	private DateTime FileTime() => BackingUri is null ? default : File.GetLastWriteTimeUtc(ProjectContext.Resolve(BackingUri));
+
 	public string? RootUid { get; private set; }
 	public string? RootType { get; private set; }
 	public GizmoTool ActiveTool { get; private set; } = GizmoTool.Select;
@@ -369,6 +375,7 @@ public partial class WorkspaceViewModel : Document, IAutosavable, IDisposable {
 	public void BindBackingFile(string virtualUri, string assetUid) {
 		BackingUri = virtualUri;
 		BackingAssetUid = assetUid;
+		m_fileTime = FileTime();
 		SaveViewportSettings();
 	}
 
@@ -955,6 +962,7 @@ public partial class WorkspaceViewModel : Document, IAutosavable, IDisposable {
 
 		Events.Send(new NodeChangeName { Node = RootUid, Name = Path.GetFileNameWithoutExtension(BackingUri) });
 		if (!await SaveNativeAsync(RootUid, BackingUri)) return false;
+		m_fileTime = FileTime();
 		MetaFile.Touch(BackingUri);
 		DeleteAutosaves();
 		return true;

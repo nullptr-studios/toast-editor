@@ -76,6 +76,7 @@ struct UpdateHierarchyData : Event<UpdateHierarchyData> {
 		bool enabled;                              ///< Effective enabled state (parent included)
 		bool is_prefab;                            ///< Root of a prefab instance (but not the workspace root)
 		toast::UID prefab_uid;                     ///< Source prefab when `is_prefab`
+		std::vector<std::string> scripts;          ///< URIs of the scripts, in order
 		std::vector<HierarchyElement> children;    ///< Children in order, prefab interiors are included too
 
 		/**

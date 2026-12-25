@@ -15,7 +15,7 @@
         d:DesignHeight="450"
         x:Class="editor.Workspace.MainWindowView"
         x:DataType="vm:MainWindowViewModel"
-        Icon="/Resources/avalonia-logo.ico"
+        Icon="/Resources/editor.ico"
         Title="Editor - Toast Engine"
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaTitleBarHeightHint="-1"

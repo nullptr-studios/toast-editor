@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include "capture_hooks.hpp"
 #include "workspace_host.hpp"
 
 #include <atomic>
@@ -37,7 +38,7 @@ namespace editor {
  *
  * @ingroup api_editor_native
  */
-class WorkspaceHost final : public IWorkspaceHost {
+class WorkspaceHost final : public IWorkspaceHost, public ICaptureHooks {
 public:
 	/// Looks up a workspace by handle; the extension passes its own `find`
 	using Finder = std::function<toast::Workspace*(u64)>;
@@ -83,6 +84,9 @@ public:
 
 	void setRulerSnapStep(float step) override;
 
+	auto registerCaptureHook(CaptureHook hook) -> u64 override;
+	void unregisterCaptureHook(u64 id) override;
+
 	/**
 	 * @brief Returns the current tool list
 	 * @return A snapshot that stays valid even if tools register or unregister while you iterate
@@ -101,6 +105,13 @@ public:
 	void runPlayHooks() const;
 
 	/**
+	 * @brief Runs every capture hook, in reverse registration order for CapturePhase::before
+	 * @param workspace  Workspace being read
+	 * @param phase      Before or after the read
+	 */
+	void runCaptureHooks(IWorkspace& workspace, CapturePhase phase) const;
+
+	/**
 	 * @brief Returns the ruler tick spacing set by an extension
 	 * @return Spacing in meters, 0.1 by default
 	 * @threadsafe
@@ -113,7 +124,7 @@ public:
 private:
 	/**
 	 * @brief A registered callback with the id unregister() takes
-	 * @tparam F  PreviewTicker or PlayHook
+	 * @tparam F  PreviewTicker, PlayHook or CaptureHook
 	 */
 	template<typename F>
 	struct Entry {
@@ -124,7 +135,7 @@ private:
 	Finder m_find;                                  ///< Handle lookup from the extension
 	u64 m_instance = 0;                             ///< Value of instance()
 	std::atomic<float> m_ruler_snap_step {0.1f};    ///< Value of rulerSnapStep()
-	mutable std::mutex m_mutex;                     ///< Guards swapping the three lists and `m_next_id`
+	mutable std::mutex m_mutex;                     ///< Guards swapping the four lists and `m_next_id`
 	u64 m_next_id = 1;                              ///< Next id for tickers and hooks; shared so ids never collide
 	/// Registered tools, copy-on-write
 	std::shared_ptr<const std::vector<IWorkspaceTool*>> m_tools = std::make_shared<std::vector<IWorkspaceTool*>>();
@@ -132,6 +143,34 @@ private:
 	std::shared_ptr<const std::vector<Entry<PreviewTicker>>> m_tickers = std::make_shared<std::vector<Entry<PreviewTicker>>>();
 	/// Registered play hooks, copy-on-write
 	std::shared_ptr<const std::vector<Entry<PlayHook>>> m_play_hooks = std::make_shared<std::vector<Entry<PlayHook>>>();
+	/// Registered capture hooks
+	std::shared_ptr<const std::vector<Entry<CaptureHook>>> m_capture_hooks = std::make_shared<std::vector<Entry<CaptureHook>>>();
+};
+
+/**
+ * @brief Runs the capture hooks around a read of a workspace's live tree
+ *
+ * Open one before anything that turns live nodes into a prefab, and before
+ * the updateTransforms() call that goes with it. Scopes nest: only the
+ * outermost one per workspace calls the hooks.
+ *
+ * @ingroup api_editor_native
+ * @mainthread
+ */
+class CaptureScope {
+public:
+	/**
+	 * @brief Runs CapturePhase::before, unless another scope is open on @p workspace
+	 * @param workspace  Workspace about to be read; must outlive the scope
+	 */
+	explicit CaptureScope(toast::Workspace& workspace);
+	~CaptureScope();
+
+	CaptureScope(const CaptureScope&) = delete;
+	auto operator=(const CaptureScope&) -> CaptureScope& = delete;
+
+private:
+	toast::Workspace& m_workspace;
 };
 
 }

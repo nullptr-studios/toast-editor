@@ -32,6 +32,7 @@
 #include <filesystem>
 #include <fstream>
 #include <mutex>
+#include <optional>
 #include <span>
 #include <sstream>
 #include <toast/assets/asset_registry.hpp>
@@ -97,6 +98,7 @@ public:
 
 		m_host = std::make_unique<WorkspaceHost>([this](u64 handle) { return find(UID(handle)); });
 		WorkspaceHost::install(m_host.get());
+		toast::services::provide<ICaptureHooks>(m_host.get());    // before the host
 		toast::services::provide<IWorkspaceHost>(m_host.get());
 
 		m_listener.subscribe<event::SetRenderMode>([](const event::SetRenderMode& e) {
@@ -271,6 +273,7 @@ public:
 		clearViewport();
 		// extensions see the host go and register again with the next one
 		toast::services::withdraw<IWorkspaceHost>(m_host.get());
+		toast::services::withdraw<ICaptureHooks>(m_host.get());
 		WorkspaceHost::install(nullptr);
 	}
 
@@ -281,6 +284,7 @@ public:
 		m_workspaces.clear();
 		m_fly_camera.reset();
 		toast::services::withdraw<IWorkspaceHost>(m_host.get());
+		toast::services::withdraw<ICaptureHooks>(m_host.get());
 		WorkspaceHost::install(nullptr);
 		m_host.reset();
 		s_instance = nullptr;
@@ -618,7 +622,9 @@ TOAST_EXTENSION_EXPORT auto toast_play_workspace(uint64_t source_handle, uint8_t
 		return {};
 	}
 
+	std::optional<editor::CaptureScope> capture(std::in_place, *source);
 	assets::Prefab prefab(source->rootNode());
+	capture.reset();
 	const toast::UID handle = toast::UID::make();
 	auto play =
 	    std::make_unique<toast::PlayWorkspace>(handle, prefab, simulate != 0 ? toast::PlayMode::simulate : toast::PlayMode::play);

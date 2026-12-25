@@ -40,6 +40,10 @@ UpdateHierarchyData::HierarchyElement::HierarchyElement(const toast::Box<toast::
 	if (is_prefab) {
 		prefab_uid = node->sourcePrefab().uid();
 	}
+	scripts.reserve(node->scripts().size());
+	for (const auto& script : node->scripts()) {
+		scripts.emplace_back(script.path());
+	}
 	children.reserve(node->children().size());
 	for (const auto& c : node->children()) {
 		// TODO: not go down if its a prefab
@@ -83,6 +87,9 @@ struct ProtoTraits<UpdateHierarchyData::HierarchyElement> {
 		if (e.prefab_uid.data() != 0) {
 			p.set_prefab_uid(e.prefab_uid);
 		}
+		for (const auto& script : e.scripts) {
+			p.add_scripts(script);
+		}
 		p.mutable_children()->Reserve(static_cast<int>(e.children.size()));
 		for (const auto& c : e.children) {
 			write(c, *p.add_children());
@@ -96,6 +103,7 @@ struct ProtoTraits<UpdateHierarchyData::HierarchyElement> {
 		e.type = p.type();
 		e.enabled = p.enabled();
 		e.is_prefab = p.is_prefab();
+		e.scripts.assign(p.scripts().begin(), p.scripts().end());
 		e.prefab_uid = toast::UID::fromString(p.prefab_uid());
 		e.children.reserve(p.children_size());
 		for (const auto& c : p.children()) {

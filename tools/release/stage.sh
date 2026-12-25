@@ -37,7 +37,7 @@ printf '%s' "${name}" > "${out}/version.txt"
 
 exe="editor"
 if [[ "${rid}" == win-* ]]; then exe="editor.exe"; fi
-for file in "editor/${exe}" editor/Resources editor/sdk/editor/EditorExtension.props \
+for file in "editor/${exe}" editor/Resources editor/Resources/toast_file.ico editor/sdk/editor/EditorExtension.props \
 	editor/sdk/editor/include/editor/viewport.hpp editor.toast xmake.lua src/editor/editor_extension.cpp; do
 	if [[ ! -e "${out}/${file}" ]]; then
 		echo "the staged editor has no ${file}" >&2

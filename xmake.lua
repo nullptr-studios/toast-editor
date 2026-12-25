@@ -42,6 +42,7 @@ target("editor", function()
 	add_files("src/**.cpp")
 	add_files("protos/workspace_events.proto", { proto_public = true })
 	add_packages("protobuf-cpp")
+	set_policy("build.fence", true) -- editor_app waits until the headers are copied
 	-- the header-only contracts renderer and voxel extensions build against (camera_view, viewport,
 	-- workspace_events, workspace_host) carry an `@api EDITOR_API` line, so toast.public_headers mirrors
 	-- them into include/ with the exported ones
@@ -62,6 +63,9 @@ end)
 target("editor_app", function()
 	set_kind("phony")
 	set_default(false)
+	-- the extension's build copies the editor SDK's headers next to the app
+	-- they have to be there before the app first starts or extensions build against the headers of another installed editor
+	add_deps("editor")
 	on_build(function(target)
 		import("core.project.config")
 		local configurations = { debug = "Debug", releasedbg = "RelWithDebInfo", release = "Release" }
@@ -72,7 +76,7 @@ target("editor_app", function()
 		local mode = config.get("mode") or "releasedbg"
 		local moddir = path.join(os.projectdir(), "build", plat, arch, mode)
 		local outdir = moddir
-		os.vrunv("dotnet", {
+		os.execv("dotnet", {
 			"publish", path.join(os.projectdir(), "app", "editor.csproj"),
 			"-c", configurations[mode] or "Release",
 			"-r", (rids[plat] or plat) .. "-" .. (archs[arch] or arch),
@@ -80,7 +84,7 @@ target("editor_app", function()
 			"-p:PublishSingleFile=true",
 			"-p:OutputPath=" .. path.join(moddir, "editor_app_obj") .. "/",
 			"-o", outdir,
-			"-nologo", "-v:q",
+			"-nologo", "-v:m",
 		})
 		cprint("${green}editor_app${clear} -> %s", outdir)
 	end)

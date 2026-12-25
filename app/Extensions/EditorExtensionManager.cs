@@ -100,6 +100,39 @@ public sealed class EditorExtensionManager {
 
 	public event Action? ExtensionPointsChanged;
 
+	public event Action? FieldAccessoriesChanged;
+
+	public IReadOnlyList<FieldAccessory> FieldAccessories {
+		get {
+			lock (m_lock) return m_extensions.Values.SelectMany(p => p.FieldAccessories).OrderBy(t => t.Order).ThenBy(t => t.Id).ToList();
+		}
+	}
+
+	/**
+	 * @brief Asks every extension whether an Inspector field can't be edited right now
+	 * @param field  Field or array element
+	 * @return True if any of them says so
+	 */
+	internal bool IsFieldLocked(editor.Workspace.FieldVM field) {
+		List<Func<IInspectorField, bool>> locks;
+		lock (m_lock) locks = m_extensions.Values.SelectMany(p => p.FieldLocks).ToList();
+		if (locks.Count == 0) return false;
+		using var view = new editor.Workspace.InspectorFieldRef(field);
+		foreach (var locked in locks) {
+			try {
+				if (locked(view)) return true;
+			} catch (Exception ex) {
+				Log.Warn($"Field lock failed on {field.ParameterName}: {ex.Message}");
+			}
+		}
+		return false;
+	}
+
+	private void RaiseFieldAccessoriesChanged() {
+		if (Dispatcher.UIThread.CheckAccess()) FieldAccessoriesChanged?.Invoke();
+		else Dispatcher.UIThread.Post(() => FieldAccessoriesChanged?.Invoke());
+	}
+
 	public IReadOnlyList<ViewportTool> ViewportTools {
 		get {
 			lock (m_lock) return m_extensions.Values.SelectMany(p => p.ViewportTools).OrderBy(t => t.Order).ThenBy(t => t.Name).ToList();
@@ -431,6 +464,7 @@ public sealed class EditorExtensionManager {
 			}
 
 			ExtensionPointsChanged?.Invoke();
+			if (loaded.FieldAccessories.Count + loaded.FieldLocks.Count > 0) RaiseFieldAccessoriesChanged();
 			SetStatus(info.Id, ExtensionState.Loaded, "", loaded.ViewportTools.Count + loaded.ToastTools.Count);
 			Log.Info($"Editor tools of {info.Id} loaded ({loaded.ViewportTools.Count} viewport, {loaded.ToastTools.Count} toast)");
 		} catch (Exception ex) {
@@ -492,7 +526,9 @@ public sealed class EditorExtensionManager {
 		// Drop every reference into the extension's types, then ask the context to
 		// unload. The GC collects it later, once nothing else holds on.
 		var hadExtensionPoints = loaded.ToolbarItems.Count + loaded.SettingsPanels.Count > 0;
+		var hadFieldParts = loaded.FieldAccessories.Count + loaded.FieldLocks.Count > 0;
 		loaded.Clear();
+		if (hadFieldParts) RaiseFieldAccessoriesChanged();
 		AssetTypeRegistry.SetExtensionTypes(id, []);
 		if (hadExtensionPoints) Dispatcher.UIThread.Post(() => ExtensionPointsChanged?.Invoke());
 		loaded.Context.Unload();
@@ -664,6 +700,8 @@ public sealed class EditorExtensionManager {
 		public List<IDynamicSchema> DynamicSchemas { get; } = [];
 		public Dictionary<string, Func<editor.Workspace.HierarchyElement, Task>> Actions { get; } = [];
 		public List<ToolbarItem> ToolbarItems { get; } = [];
+		public List<FieldAccessory> FieldAccessories { get; } = [];
+		public List<Func<IInspectorField, bool>> FieldLocks { get; } = [];
 		public List<SettingsPanel> SettingsPanels { get; } = [];
 		public List<(string Name, Func<GameBuild, Task> Run)> BuildSteps { get; } = [];
 		public List<(string Slot, string Accepted)> Compatibility { get; } = [];
@@ -674,6 +712,8 @@ public sealed class EditorExtensionManager {
 			DynamicSchemas.Clear();
 			Actions.Clear();
 			ToolbarItems.Clear();
+			FieldAccessories.Clear();
+			FieldLocks.Clear();
 			SettingsPanels.Clear();
 			BuildSteps.Clear();
 			Compatibility.Clear();
@@ -737,6 +777,22 @@ public sealed class EditorExtensionManager {
 		 * @param order   Sort key
 		 */
 		public void AddToolbarItem(string id, Func<Control> create, int order = 0) => extension.ToolbarItems.Add(new ToolbarItem(info.Id, id, create, order));
+
+		/**
+		 * @brief See IEditorHost.AddFieldAccessory()
+		 * @param id      Accessory id
+		 * @param create  Factory
+		 * @param order   Sort key
+		 */
+		public void AddFieldAccessory(string id, Func<IInspectorField, Control?> create, int order = 0) => extension.FieldAccessories.Add(new FieldAccessory(info.Id, id, create, order));
+
+		/**
+		 * @brief See IEditorHost.AddFieldLock()
+		 * @param locked  Predicate
+		 */
+		public void AddFieldLock(Func<IInspectorField, bool> locked) => extension.FieldLocks.Add(locked);
+
+		public void RefreshInspector() => Instance.RaiseFieldAccessoriesChanged();
 
 		/**
 		 * @brief See IEditorHost.AddSettingsPanel()

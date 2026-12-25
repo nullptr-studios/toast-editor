@@ -344,7 +344,7 @@ public sealed class EnumBox : TemplatedControl {
 		var selected = string.Equals(option, Value, StringComparison.Ordinal);
 		var highlighted = m_highlight >= 0 && m_highlight < m_visible.Count && m_visible[m_highlight] == option;
 		var btn = new Button {
-			Content = option,
+			Content = new TextBlock { Text = option },
 			HorizontalAlignment = HorizontalAlignment.Stretch,
 			HorizontalContentAlignment = HorizontalAlignment.Left,
 			Background = selected ? Brush("Red") : highlighted ? Brush("Bg4") : Brushes.Transparent,

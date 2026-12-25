@@ -232,8 +232,8 @@ public sealed class ArrayBox : TemplatedControl {
 	/**
 	 * @brief Pushes property changes into the template parts
 	 *
-	 * Changing ItemTemplate or any of the clipboard commands rebuilds every row, since those are baked into
-	 * the row controls. CanReorder isn't handled here, so changing it later doesn't affect existing rows.
+	 * Changing ItemTemplate, CanReorder, CanAddRemove or any of the clipboard commands rebuilds every row, since
+	 * those are baked into the row controls.
 	 * @param change The property change
 	 */
 	protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change) {
@@ -248,8 +248,10 @@ public sealed class ArrayBox : TemplatedControl {
 			m_items.ItemTemplate = new FuncDataTemplate<object>((item, _) => BuildRow(item));
 		} else if (change.Property == ItemSpacingProperty && m_items != null) {
 			m_items.ItemsPanel = new FuncTemplate<Panel?>(() => new StackPanel { Spacing = ItemSpacing });
-		} else if ((change.Property == CanAddRemoveProperty || change.Property == IsEnabledProperty
-		           || change.Property == AddCommandProperty) && m_add != null) {
+		} else if (change.Property == CanAddRemoveProperty || change.Property == CanReorderProperty) {
+			if (m_add != null) m_add.IsVisible = CanAddRemove && (ItemFactory != null || AddCommand != null);
+			m_items.ItemTemplate = new FuncDataTemplate<object>((item, _) => BuildRow(item));
+		} else if ((change.Property == IsEnabledProperty || change.Property == AddCommandProperty) && m_add != null) {
 			m_add.IsVisible = CanAddRemove && (ItemFactory != null || AddCommand != null);
 		} else if (change.Property == CopyCommandProperty || change.Property == PasteCommandProperty ||
 		           change.Property == CopyItemCommandProperty || change.Property == PasteItemCommandProperty ||

@@ -12,6 +12,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Avalonia.Media.Imaging;
@@ -20,6 +21,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using editor.Components.Elements;
 using editor.Engine;
+using editor.Extensions;
 using Proto.Events;
 
 namespace editor.Workspace;
@@ -456,6 +458,7 @@ public partial class FieldVM : ObservableObject {
 	 */
 	public FieldVM(FieldInfo info) {
 		ParameterName = info.Name;
+		m_attributes = info.Attributes;
 		Kind = InspectorFormat.KindOf(info.FieldType, info.IsArray, info.TypeName);
 		if (!info.IsArray && ReflectionDatabase.HasAttr(info.Attributes, "Enum") &&
 		    InspectorFormat.ParseEnumOptions(ReflectionDatabase.GetAttrArgs(info.Attributes, "Enum")) is
@@ -633,7 +636,34 @@ public partial class FieldVM : ObservableObject {
 
 	internal string? DefaultEngineValue => m_default;
 
-	public bool Editable => !ReadOnly && Kind != WidgetKind.ReadOnly;
+	public bool Editable => !ReadOnly && Kind != WidgetKind.ReadOnly && !Locked;
+
+	private JsonElement m_attributes;
+	private string m_nodeUid = "";
+
+	public string NodeUid {
+		get => ParentArray?.NodeUid ?? m_nodeUid;
+		internal set => m_nodeUid = value;
+	}
+
+	public FieldVM? ParentArray { get; private set; }
+
+	public bool Locked => NodeUid.Length > 0 && EditorExtensionManager.Instance.IsFieldLocked(this);
+
+	public bool ArrayEnabled => !ReadOnly && Kind != WidgetKind.ReadOnly;
+
+	internal void RefreshLock() {
+		OnPropertyChanged(nameof(Locked));
+		OnPropertyChanged(nameof(Editable));
+		OnPropertyChanged(nameof(ShowReset));
+	}
+
+	/**
+	 * @brief Whether the C++ field was declared with a reflection attribute
+	 * @param name Attribute name
+	 * @return False for Lua variables
+	 */
+	internal bool HasAttribute(string name) => ReflectionDatabase.HasAttr(m_attributes, name);
 
 	public bool IsColor3 => Kind == WidgetKind.Color3;
 	public bool IsColor4 => Kind == WidgetKind.Color4;
@@ -801,7 +831,7 @@ public partial class FieldVM : ObservableObject {
 	 * @return How many were added; zero for a non-asset array, a read-only one or no fitting assets
 	 */
 	public int AppendDroppedAssets(IEnumerable<AssetDragRef> assets) {
-		if (!IsArray || ReadOnly || ArrayElementKind != WidgetKind.AssetRef) return 0;
+		if (!IsArray || !Editable || ArrayElementKind != WidgetKind.AssetRef) return 0;
 		var added = 0;
 		foreach (var asset in assets) {
 			if (!AssetBox.Accepts(RefType, asset.Type)) continue;
@@ -828,6 +858,7 @@ public partial class FieldVM : ObservableObject {
 	 * @param child Element
 	 */
 	private void WireChild(FieldVM child) {
+		child.ParentArray = this;
 		child.AttachClipboardHost(m_clipboardHost);
 		child.Edited += (_, _) => OnUserEdited();
 	}

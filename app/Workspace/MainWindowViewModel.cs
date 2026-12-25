@@ -27,6 +27,7 @@ using editor.Assets.Types;
 using editor.Components.Modals;
 using editor.Editors;
 using editor.Engine;
+using editor.Ide;
 using editor.Extensions;
 using editor.Git;
 using Lucide.Avalonia;
@@ -52,7 +53,7 @@ namespace editor.Workspace;
  * @see @ref editor_workspace
  * @ingroup editor_workspace
  */
-public partial class MainWindowViewModel : ViewModelBase, IDisposable {
+public partial class MainWindowViewModel : ViewModelBase, IDisposable, IIdeCommands {
 	private readonly AutosaveService m_autosave;
 
 	public static MainWindowViewModel? Current { get; private set; }
@@ -60,6 +61,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable {
 	private readonly LayoutFile m_defaultLayout;
 	private readonly DockFactory m_dockFactory;
 	private readonly ToastEngine m_toast;
+	private readonly IdeService? m_ide;
 	private readonly DispatcherTimer m_debuggerPoll = new() { Interval = TimeSpan.FromMilliseconds(250) };
 	[ObservableProperty] private bool m_debuggerAttached;
 	private readonly ToastZoneFactory m_toastZoneFactory;
@@ -67,6 +69,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable {
 	private CommitWindow? m_commitWindow;
 	private LockArtworkWindow? m_lockArtworkWindow;
 	private bool m_gitBusy;
+	private bool m_ideBusy;
 
 	private readonly Dictionary<ulong, WorkspaceViewModel> m_workspaces = [];
 	[ObservableProperty] private string m_activeLayoutName = LayoutStore.DefaultName;
@@ -176,6 +179,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable {
 
 		m_debuggerPoll.Tick += (_, _) => PollDebugger();
 		m_debuggerPoll.Start();
+		m_ide = IdeService.Start(toast.ProjectPath, this);
 
 		m_autosave = new AutosaveService(EnumerateAutosavables);
 	}
@@ -195,6 +199,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable {
 		if (ReferenceEquals(Current, this)) Current = null;
 		m_autosave.Stop();
 		m_debuggerPoll.Stop();
+		m_ide?.Dispose();
 		m_projectSettingsWindow?.Close();
 		m_projectSettingsWindow = null;
 		m_commitWindow?.Close();
@@ -1190,6 +1195,147 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable {
 		DebuggerAttached = ScriptDebugger.Attached;
 	}
 
+	IdeState IIdeCommands.IdeState => new(
+		ActiveWorkspace?.PlayState switch {
+			PlayState.Playing => "play",
+			PlayState.Simulating => "simulate",
+			PlayState.PlayingExternal => "external",
+			_ => "stopped"
+		},
+		ActiveWorkspace?.IsPaused == true, ScriptDebugger.Attached, CanPlay());
+
+	string? IIdeCommands.IdePlay(bool simulate) {
+		if (ActiveWorkspace is not { } ws) return "Open a node in the editor first";
+		if (ws.PlayState != PlayState.Stopped) return "The game is running already";
+		var command = simulate ? SimulateCommand : PlayCommand;
+		if (!command.CanExecute(null)) return "The editor can't start the game right now";
+		command.Execute(null);
+		return null;
+	}
+
+	string? IIdeCommands.IdePause(bool paused) {
+		if (ActiveWorkspace is not { CanPause: true } ws) return "The game isn't running";
+		ws.IsPaused = paused;
+		return null;
+	}
+
+	void IIdeCommands.IdeStop() {
+		if (ActiveWorkspace is not { } ws) return;
+		// a paused game can't be stopped with its own button
+		ws.IsPaused = false;
+		var command = ws.PlayState switch {
+			PlayState.Playing => ws.TogglePlayCommand,
+			PlayState.Simulating => ws.ToggleSimulateCommand,
+			PlayState.PlayingExternal => ws.TogglePlayExternalCommand,
+			_ => null
+		};
+		command?.Execute(null);
+	}
+
+	private string? WhyBusy() {
+		if (m_ideBusy) return "The editor is still busy with the last thing you asked for";
+		return App.MainWindow?.OwnedWindows.Any(window => window.IsDialog) == true ? "Close the dialog that's open in the editor first" : null;
+	}
+
+	private static void ComeForward() {
+		if (App.MainWindow is not { } window) return;
+		if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
+		window.Activate();
+	}
+
+	async Task<string?> IIdeCommands.IdePlayScene(string uid, bool simulate) {
+		if (WhyBusy() is { } busy) return busy;
+		if (WorkspaceViewModel.AnyPlayActive) return "The game is running already";
+		m_ideBusy = true;
+		try {
+			await AssetDatabase.CatchUpExternalChanges(); // it may be a new one
+			if (!AssetDatabase.TryResolve(uid, out var path, out _)) return "The editor doesn't know this scene";
+			if (!path.EndsWith(".tnode", StringComparison.OrdinalIgnoreCase)) return "Only scenes can be played";
+			ReclaimEngine();
+
+			if (await OpenForPlay(uid, path) is not { } ws) return FindOpenWorkspace(uid) is null ? "The scene wasn't opened" : "Canceled";
+			var command = simulate ? ws.ToggleSimulateCommand : ws.TogglePlayCommand;
+			if (WorkspaceViewModel.AnyPlayActive || !command.CanExecute(null)) return "The editor can't start the game right now";
+			await command.ExecuteAsync(null);
+			return ws.PlayState == PlayState.Stopped ? "The engine couldn't start the scene. The logs say why" : null;
+		} finally {
+			m_ideBusy = false;
+		}
+	}
+
+	/**
+	 * @brief Goes to the tab of a scene and makes sure it shows what the user means to play
+	 * @param uid   Uid of the scene
+	 * @param path  Its project-virtual path
+	 * @return The tab, or null if the user canceled or it couldn't be opened
+	 */
+	private async Task<WorkspaceViewModel?> OpenForPlay(string uid, string path) {
+		if (FindOpenWorkspace(uid) is { } open) {
+			m_dockFactory.SetActiveDockable(open);
+			SyncActiveWorkspace();
+			var name = Path.GetFileName(path);
+			var fromDisk = open.IsFileChanged;
+			if (open.IsModified) {
+				if (App.MainWindow is not { } owner) return null;
+				ComeForward();
+				var answer = await new MessageModal(open.IsFileChanged
+					? new ModalConfig("Unsaved Changes", $"'{name}' has unsaved changes here, and another program changed the file. Play the file and lose the changes here?",
+						ModalButtons.OkNoCancel, LucideIconKind.TriangleAlert, OkLabel: "Play the File", NoLabel: "Play What's Here")
+					: new ModalConfig("Unsaved Changes", $"'{name}' has unsaved changes. Save them before it plays?",
+						ModalButtons.OkNoCancel, LucideIconKind.Save, OkLabel: "Save", NoLabel: "Play without Saving")
+				).ShowDialog<bool?>(owner);
+				if (answer is null) return null;
+				if (answer is false) return open;
+				if (!fromDisk) {
+					if (!await open.Save()) return null;
+					// on a file that someone else locked
+					// the user may have picked to load it again instead
+					await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+					return open.PendingClose ? null : open;
+				}
+			}
+			if (!fromDisk) return open;
+
+			open.DeleteAutosaves();
+			open.PendingClose = true; // the question was asked above
+			m_dockFactory.CloseDockable(open);
+			// the engine refuses to open a scene twice and drops the old file one tick after its workspace
+			await Task.Run(() => {
+				for (var i = 0; i < 3; i++) ToastEngine.OnTickThread(() => { });
+			});
+			await OpenWorkspaceFile(uid, path, null, takeLock: false);
+		} else {
+			if (File.Exists(AutosaveService.RealPath(uid, ".tnode"))) ComeForward();
+			await OpenWorkspaceFile(uid, path, await AutosaveService.TryRecoverAsync(uid, path));
+		}
+		return FindOpenWorkspace(uid);
+	}
+
+	async Task<string?> IIdeCommands.IdeReloadExtensions(Action<IReadOnlyList<IdeExtension>> started, Action<IdeBuildEvent> progress) {
+		if (WhyBusy() is { } busy) return busy;
+		if (!CanReloadGame()) return "No project is open";
+		if (ScriptDebugger.IsStopped && !WorkspaceViewModel.AnyPlayActive) return "A script is stopped at a breakpoint. Let it go on first";
+		m_ideBusy = true;
+		// the engine also builds by itself when a source file changes
+		var ended = false;
+		void OnProgress(ExtensionReloadProgress e) {
+			if (ended) return;
+			ended = e.Fraction >= 1 && e.Stage is (EngineTaskTracker.StageDone or EngineTaskTracker.StageFailed);
+			progress(new IdeBuildEvent(e.Extension, IdeProtocol.Stage(e.Stage), e.Fraction, e.Message));
+		}
+		try {
+			var builds = await Task.Run(ExtensionReload.AllBuilds);
+			started(builds.Select(e => new IdeExtension(e.Id, e.Name, e.Source)).ToList());
+			ExtensionEvents.Progress += OnProgress;
+			return await ExtensionReload.RunAsync("Reload extensions", m_toast.ReloadGame, builds, quiet: true) ? null : "Some extensions failed to build or load";
+		} finally {
+			ExtensionEvents.Progress -= OnProgress;
+			m_ideBusy = false;
+		}
+	}
+
+	Task IIdeCommands.IdeAssetsChanged() => AssetDatabase.CatchUpExternalChanges();
+
 	[RelayCommand(CanExecute = nameof(CanSimulate))]
 	private void Simulate() {
 		if (m_dockFactory.ActiveWorkspace is { } ws)
@@ -1245,7 +1391,8 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable {
 	 * clean the output (keeping `saveData`), copy the SDK binaries, copy enabled extensions into
 	 * `extensions/`, bake `config://` into `configs.pak`, copy baked lighting and shader caches, then for
 	 * every asset database stage its files, bake every node with ToastEngine::BakeAsset and pack it into
-	 * `<db>.pak`, write `game.db` listing the paks and each extension's dependencies, and
+	 * `<db>.pak`, write `game.db` listing the paks and each extension's dependencies, mark a development
+	 * build with `development.json` so it can be debugged, and
 	 * finally run the steps extensions added with IEditorHost.AddBuildStep().
 	 *
 	 * Needs an SDK that has `packer` and a `player*` binary; otherwise it logs an error and stops.
@@ -1500,6 +1647,20 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable {
 			await Task.Run(() => AssetStore.ExportRuntimeDatabase(path, written, ShippedDependencies()));
 			log($"  wrote {AssetStore.RuntimeDatabaseName} ({written.Count} pak(s))");
 		}));
+
+		// the player only lets a debugger in if this file is there
+		if (withSymbols) {
+			tasks.Add(LoaderTask.Do("mark as a development build", async log => {
+				var id = ProjectContext.ReadProjectId();
+				if (id.Length == 0) {
+					log("  the project has no id in its .toast file, so this build can't be debugged");
+					return;
+				}
+				await File.WriteAllTextAsync(Path.Combine(outputDir, "development.json"),
+					System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string> { ["project"] = id }));
+				log("  wrote development.json");
+			}));
+		}
 
 		// last, so a step sees the game exactly as it ships
 		foreach (var (name, run) in EditorExtensionManager.Instance.BuildSteps)

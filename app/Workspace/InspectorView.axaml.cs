@@ -61,7 +61,7 @@ public partial class InspectorView : UserControl, IWorkspaceShortcutTarget {
 		if (assets.Count == 0) return false;
 		for (var visual = e.Source as Visual; visual is not null; visual = visual.GetVisualParent()) {
 			if (visual is not ArrayBox box) continue;
-			if (box.DataContext is not FieldVM { IsArray: true, ArrayElementKind: WidgetKind.AssetRef, ReadOnly: false } vm) return false;
+			if (box.DataContext is not FieldVM { IsArray: true, ArrayElementKind: WidgetKind.AssetRef, Editable: true } vm) return false;
 			array = vm;
 			return assets.Any(a => AssetBox.Accepts(vm.RefType, a.Type));
 		}

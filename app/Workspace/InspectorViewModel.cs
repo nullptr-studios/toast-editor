@@ -676,6 +676,7 @@ public partial class InspectorViewModel : Tool, IDisposable, IInspectorClipboard
 		if (ReflectionDatabase.HasAttr(info.Attributes, "Hidden")) return;
 		var vm = new FieldVM(info);
 		vm.AttachClipboardHost(this);
+		vm.NodeUid = IsReadOnly ? "" : m_uid ?? ""; // inside a prefab instance nothing is editable
 		vm.Edited += OnFieldEdited;
 		m_fieldByParam[vm.ParameterName] = vm;
 
@@ -845,6 +846,7 @@ public partial class InspectorViewModel : Tool, IDisposable, IInspectorClipboard
 		if (info.Hidden) return;
 		var vm = new FieldVM(info);
 		vm.AttachClipboardHost(this);
+		vm.NodeUid = IsReadOnly ? "" : m_uid ?? ""; // inside a prefab instance nothing is editable
 		vm.Edited += OnFieldEdited;
 		target.Add(vm);
 		m_fieldByParam[vm.ParameterName] = vm;
@@ -948,7 +950,7 @@ public partial class InspectorViewModel : Tool, IDisposable, IInspectorClipboard
 	 * @return Completes after pasting
 	 */
 	async Task IInspectorClipboardHost.PasteArrayItemAsync(FieldVM array, object? item) {
-		if (!array.Editable || !IsCurrentField(array) || item is not FieldVM field || !array.ArrayItems.Contains(field))
+		if (!IsCurrentField(array) || item is not FieldVM { Editable: true } field || !array.ArrayItems.Contains(field))
 			return;
 		var uid = m_uid;
 		var payload = await InspectorClipboardService.ReadAsync();
@@ -965,7 +967,7 @@ public partial class InspectorViewModel : Tool, IDisposable, IInspectorClipboard
 	 * @return True if pastable
 	 */
 	async Task<bool> IInspectorClipboardHost.CanPasteArrayItemAsync(FieldVM array, object? item) {
-		if (!array.Editable || !IsCurrentField(array) || item is not FieldVM field || !array.ArrayItems.Contains(field))
+		if (!IsCurrentField(array) || item is not FieldVM { Editable: true } field || !array.ArrayItems.Contains(field))
 			return false;
 		var uid = m_uid;
 		var payload = await InspectorClipboardService.ReadAsync();

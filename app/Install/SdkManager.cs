@@ -240,7 +240,7 @@ public static partial class SdkManager {
 	 */
 	public static void ExportEnvironment() {
 		if (CurrentPath is not { } sdk) return;
-		Environment.SetEnvironmentVariable("TOAST_SDK", sdk);
+		ShellIntegration.Export("TOAST_SDK", sdk);
 
 		try {
 			if (OperatingSystem.IsWindows()) PersistWindows(sdk);
