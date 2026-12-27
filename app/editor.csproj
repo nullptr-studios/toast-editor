@@ -5,6 +5,7 @@
         <Nullable>enable</Nullable>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <ApplicationManifest>app.manifest</ApplicationManifest>
+        <ApplicationIcon>Resources/editor.ico</ApplicationIcon>
         <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
         <Company>nullptr Studios</Company>
         <UseRidGraph>true</UseRidGraph>
@@ -45,8 +46,9 @@
     </ItemGroup>
 
     <ItemGroup>
-        <AvaloniaResource Include="Resources\**\*" Exclude="Resources\native\**;Resources\lua\**" />
+        <AvaloniaResource Include="Resources\**\*" Exclude="Resources\native\**;Resources\lua\**;Resources\toast_file.ico" />
         <Content Include="Resources\lua\**" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="Resources\toast_file.ico" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     </ItemGroup>
 
     <ItemGroup>

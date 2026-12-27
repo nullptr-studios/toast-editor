@@ -424,6 +424,18 @@ public static class ProjectContext {
 		return null;
 	}
 
+	public static string ReadProjectId() {
+		try {
+			var file = Directory.EnumerateFiles(ProjectPath, "*.toast").FirstOrDefault();
+			var table = file is null ? null : TomlSerializer.Deserialize<TomlTable>(File.ReadAllText(file));
+			foreach (var key in new[] { "id", "name" })
+				if (table is not null && table.TryGetValue(key, out var value) && value is string { Length: > 0 } text) return text;
+		} catch (Exception e) {
+			Log.Warn($"Could not read the project's id: {e.Message}");
+		}
+		return "";
+	}
+
 	/**
 	 * @brief `project.databases`, or `["assets"]`
 	 * @param projectPath  Project root

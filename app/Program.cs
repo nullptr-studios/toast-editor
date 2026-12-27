@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file Program.cs
  * @author Xein
  * @date 12 May 2026
@@ -46,7 +46,7 @@ internal sealed class Program {
 			return 0;
 		}
 
-		// TOAST_PATH and TOAST_EDITOR_SDK go into this process right away, before any extension build can start;
+		// TOAST_EDITOR_SDK goes into this process right away, before any extension build can start;
 		// the file association and the stored user variables are kept current in the background.
 		ShellIntegration.SetProcessEnvironment();
 		Task.Run(ShellIntegration.Apply);
@@ -101,6 +101,6 @@ internal sealed class Program {
 
 		builder = builder.With(win32);
 
-		return builder.LogToTrace();
+		return System.Diagnostics.Debugger.IsAttached ? builder.LogToTrace() : builder;
 	}
 }

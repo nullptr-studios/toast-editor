@@ -179,6 +179,12 @@ public partial class WorkspaceViewModel : Document, IAutosavable, IDisposable {
 	public string? BackingUri { get; private set; }
 	public string? BackingAssetUid { get; private set; }
 
+	private DateTime m_fileTime;
+
+	public bool IsFileChanged => FileTime() != m_fileTime;
+
+	private DateTime FileTime() => BackingUri is null ? default : File.GetLastWriteTimeUtc(ProjectContext.Resolve(BackingUri));
+
 	public string? RootUid { get; private set; }
 	public string? RootType { get; private set; }
 	public GizmoTool ActiveTool { get; private set; } = GizmoTool.Select;
@@ -369,6 +375,7 @@ public partial class WorkspaceViewModel : Document, IAutosavable, IDisposable {
 	public void BindBackingFile(string virtualUri, string assetUid) {
 		BackingUri = virtualUri;
 		BackingAssetUid = assetUid;
+		m_fileTime = FileTime();
 		SaveViewportSettings();
 	}
 
@@ -800,8 +807,13 @@ public partial class WorkspaceViewModel : Document, IAutosavable, IDisposable {
 		}
 
 		var engine = Engine;
+		// init may have a breakpoint so we put it before the workspace exists
+		ScriptDebugger.SetPlaying(true);
 		var res = await Task.Run(() => engine.PlayWorkspace(Handle, mode == PlayState.Simulating));
-		if (res.Uid == 0) return;
+		if (res.Uid == 0) {
+			ScriptDebugger.SetPlaying(false);
+			return;
+		}
 		PlayHandle = res.Uid;
 		OnPropertyChanged(nameof(EffectiveHandle));
 		SendCameraSettings();
@@ -836,6 +848,8 @@ public partial class WorkspaceViewModel : Document, IAutosavable, IDisposable {
 			window.Close();
 		}
 
+		// we stop the stick when a breakpoint happens
+		ScriptDebugger.ResumeAll();
 		Events.Send(new SetFocusedNode { Node = "" });
 		Events.Send(new WorkspaceDestroy { Handle = PlayHandle });
 		PlayHandle = 0;
@@ -847,6 +861,20 @@ public partial class WorkspaceViewModel : Document, IAutosavable, IDisposable {
 		// the source workspace was never closed
 		Events.Send(new SetActiveWorkspace { Handle = Handle });
 		SetGameCamera(false);
+
+		_ = Task.Run(() => {
+			try {
+				WaitTwoTicks();
+			} catch (OperationCanceledException) {
+				return; // the editor is closing
+			}
+			if (!AnyPlayActive) ScriptDebugger.SetPlaying(false);
+		});
+	}
+
+	private static void WaitTwoTicks() {
+		ToastEngine.OnTickThread(() => { });
+		ToastEngine.OnTickThread(() => { });
 	}
 
 	/**
@@ -869,11 +897,7 @@ public partial class WorkspaceViewModel : Document, IAutosavable, IDisposable {
 	private async Task StopPlayWithLoader() {
 		if (PlayState == PlayState.Stopped) return;
 		StopPlay();
-		// two tick round trips so WorkspaceDestroy is handled between them
-		await WithLoader("Stopping play mode", () => Task.Run(() => {
-			ToastEngine.OnTickThread(() => { });
-			ToastEngine.OnTickThread(() => { });
-		}));
+		await WithLoader("Stopping play mode", () => Task.Run(WaitTwoTicks));
 	}
 
 	/**
@@ -905,7 +929,7 @@ public partial class WorkspaceViewModel : Document, IAutosavable, IDisposable {
 			case SaveChangesResult.Cancel:
 				return false;
 			case SaveChangesResult.Save:
-				return await Save(closing: true);
+				return await ScriptDebugger.RunWithoutStops(() => Save(closing: true), AnyPlayActive);
 			default:
 				DeleteAutosaves(); // discarded changes -> the autosave is unwanted too
 				return true;
@@ -938,6 +962,7 @@ public partial class WorkspaceViewModel : Document, IAutosavable, IDisposable {
 
 		Events.Send(new NodeChangeName { Node = RootUid, Name = Path.GetFileNameWithoutExtension(BackingUri) });
 		if (!await SaveNativeAsync(RootUid, BackingUri)) return false;
+		m_fileTime = FileTime();
 		MetaFile.Touch(BackingUri);
 		DeleteAutosaves();
 		return true;

@@ -16,6 +16,7 @@ message HierarchyElement {
   repeated HierarchyElement children = 5;
   bool is_prefab = 6;
   string prefab_uid = 7;
+  repeated string scripts = 8;
 }
 
 message UpdateHierarchyData {

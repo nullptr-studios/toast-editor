@@ -2,7 +2,7 @@
  * @file ColorBoxBase.cs
  * @author Xein
  * @date 24 Jun 2026
- * @brief Shared implementation of Color3Box and Color4Box: swatch, per-channel drag numbers and an HDR-aware picker
+ * @brief Implementation of Color3Box and Color4Box
  * @ingroup editor_components
  */
 
@@ -40,22 +40,20 @@ namespace editor.Components.Elements;
  * When the field gets narrow, decimals are dropped one at a time until the text fits (never below one
  * unless Decimals is 0). If it still doesn't fit, the numbers hide and the swatch fills the whole field.
  *
- * Clicking the swatch opens a ColorView flyout (ring spectrum, the EditorColorPalette, alpha when the
- * subclass has it) plus an "HDR intensity" slider from 1x to 10x. The picker is 8-bit, so an HDR color
- * is split into chroma (scaled so the largest channel is 1) and intensity, and recombined on change.
+ * Clicking the swatch opens a ColorPickerView flyout. It works in floats and splits an HDR color into a
+ * base color (scaled so the largest channel is 1) and an intensity, recombined on change. While it's open
+ * it follows changes made elsewhere, like an undo.
  *
  * Default theme (Resources/ColorBox.axaml): FiraCode Nerd Font 15, min height 34, padding 8; `compact-field`
  * gives the 13 px / 26 px version.
  *
- * @see Color3Box, Color4Box
+ * @see Color3Box, Color4Box, ColorPickerView
  * @ingroup editor_components
  */
 public abstract class ColorBoxBase : TemplatedControl {
 	private const double DragThreshold = 3.0;
 
 	private const double BoxBreath = 6;
-
-	private const double IntensityMax = 10.0;
 
 	private static readonly FontFamily Font = new("FiraCode Nerd Font,Consolas,monospace");
 	private static readonly Cursor DragCursor = new(StandardCursorType.SizeWestEast);
@@ -117,7 +115,6 @@ public abstract class ColorBoxBase : TemplatedControl {
 
 	private IBrush? m_hoverBrush;
 	private TextBlock[]? m_intBlocks;
-	private Slider? m_intensitySlider;
 	private IBrush? m_mutedBrush;
 
 	private bool m_numbersVisible = true;
@@ -127,8 +124,8 @@ public abstract class ColorBoxBase : TemplatedControl {
 	private Flyout? m_editFlyout;
 
 	private Flyout? m_pickerFlyout;
-	private bool m_pickerSyncing;
-	private ColorView? m_pickerView;
+	private bool m_pickerWriting;
+	private ColorPickerView? m_pickerView;
 
 	private Control? m_chip;
 	private Border? m_swatch;
@@ -222,6 +219,7 @@ public abstract class ColorBoxBase : TemplatedControl {
 	protected void RefreshDisplay() {
 		UpdateSwatch();
 		InvalidateMeasure();
+		if (m_pickerFlyout is { IsOpen: true } && !m_pickerWriting) m_pickerView?.Load(R, G, B, GetAlpha());
 	}
 
 	/**
@@ -717,63 +715,30 @@ public abstract class ColorBoxBase : TemplatedControl {
 		if (!IsEnabled) return;
 
 		if (m_pickerView == null) BuildPicker();
-
-		// picker is 8 bit so hdr splits into chroma and intensity
-		var max = MathF.Max(R, MathF.Max(G, B));
-		var intensity = max > 1f ? max : 1f;
-		var inv = 1f / intensity;
-
-		m_pickerSyncing = true;
-		m_pickerView!.Color = Color.FromArgb(
-			HasAlpha ? ToByte(GetAlpha()) : (byte)255, ToByte(R * inv), ToByte(G * inv), ToByte(B * inv));
-		m_intensitySlider!.Value = intensity;
-		m_pickerSyncing = false;
-
+		m_pickerView!.Maximum = Maximum;
+		m_pickerView.Load(R, G, B, GetAlpha());
 		m_pickerFlyout!.ShowAt((Control?)m_swatch ?? this);
 	}
 
 	private void BuildPicker() {
-		m_pickerView = new ColorView {
-			IsAlphaEnabled = HasAlpha,
-			IsAlphaVisible = HasAlpha,
-			Palette = EditorColorPalette.Instance,
-			IsColorPaletteVisible = true,
-			ColorSpectrumShape = ColorSpectrumShape.Ring
-		};
-		m_pickerView.ColorChanged += (_, _) => ApplyPickerColor();
+		m_pickerView = new ColorPickerView { HasAlpha = HasAlpha };
+		// it would inherit ours, and a ToolView starts and stops the tool model it finds there
+		m_pickerView.DataContext = m_pickerView.Model;
+		m_pickerView.Edited += ApplyPickerColor;
 
-		m_intensitySlider = new Slider {
-			Minimum = 1.0,
-			Maximum = IntensityMax,
-			SmallChange = 0.1,
-			LargeChange = 1.0
-		};
-		m_intensitySlider.PropertyChanged += (_, e) => {
-			if (e.Property == RangeBase.ValueProperty) ApplyPickerColor();
-		};
-
-		var label = new TextBlock { Margin = new Thickness(0, 4, 0, 0) };
-		label[!TextBlock.TextProperty] = new Binding("Value") {
-			Source = m_intensitySlider,
-			StringFormat = "HDR intensity: {0:0.0}x"
-		};
-
-		var content = new StackPanel { Margin = new Thickness(8), Spacing = 4 };
-		content.Children.Add(m_pickerView);
-		content.Children.Add(label);
-		content.Children.Add(m_intensitySlider);
-
-		m_pickerFlyout = new Flyout { Content = content, Placement = PlacementMode.Bottom };
+		m_pickerFlyout = new Flyout { Content = m_pickerView, Placement = PlacementMode.Bottom };
+		if (this.TryFindResource("ColorPickerFlyout", out var theme)) m_pickerFlyout.FlyoutPresenterTheme = theme as ControlTheme;
 	}
 
 	private void ApplyPickerColor() {
-		if (m_pickerSyncing || m_pickerView == null) return;
+		if (m_pickerView == null) return;
 
-		var c = m_pickerView.Color;
-		var intensity = (float)(m_intensitySlider?.Value ?? 1.0);
-		R = (float)ClampChannel(0, c.R / 255f * intensity);
-		G = (float)ClampChannel(1, c.G / 255f * intensity);
-		B = (float)ClampChannel(2, c.B / 255f * intensity);
-		if (HasAlpha) SetAlpha(c.A / 255f);
+		var color = m_pickerView.Model;
+		m_pickerWriting = true;
+		R = (float)ClampChannel(0, color.R * color.Intensity);
+		G = (float)ClampChannel(1, color.G * color.Intensity);
+		B = (float)ClampChannel(2, color.B * color.Intensity);
+		if (HasAlpha) SetAlpha((float)color.Alpha);
+		m_pickerWriting = false;
 	}
 }

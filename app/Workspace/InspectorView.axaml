@@ -233,7 +233,10 @@
 	<UserControl.DataTemplates>
 		<!-- One reflected field -->
 		<DataTemplate DataType="vm:FieldVM">
-			<Panel IsVisible="{Binding Visible}">
+			<Grid IsVisible="{Binding Visible}"
+			      ColumnDefinitions="*,Auto">
+				<vm:FieldAccessorySlot Grid.Column="1" />
+
 				<!-- Scalar layout -->
 				<elements:LabelValueRow Classes="row"
 				      IsVisible="{Binding !IsVectorLayout}">
@@ -346,13 +349,15 @@
 						                   AppendPasteCommand="{Binding AppendArrayPasteCommand}"
 						                   CanReorder="{Binding Editable}"
 						                   CanAddRemove="{Binding Editable}"
-						                   IsEnabled="{Binding Editable}"
+						                   IsEnabled="{Binding ArrayEnabled}"
 						                   RowBackground="{StaticResource Bg1}"
 						                   RowCornerRadius="6"
 						                   RowPadding="4,2"
 						                   AddLabel="Add Element" Classes="compact-array">
 							<elements:ArrayBox.ItemTemplate>
 								<DataTemplate DataType="vm:FieldVM">
+									<Grid ColumnDefinitions="*,Auto">
+									<vm:FieldAccessorySlot Grid.Column="1" />
 									<Panel>
 										<Panel.ContextMenu>
 											<ContextMenu Opening="OnClipboardContextMenuOpening">
@@ -452,6 +457,7 @@
 										                      IsEnabled="{Binding Editable}"
 										                      IsVisible="{Binding IsVec4}" Classes="compact-vector" />
 									</Panel>
+									</Grid>
 								</DataTemplate>
 							</elements:ArrayBox.ItemTemplate>
 						</elements:ArrayBox>
@@ -531,7 +537,7 @@
 						                      IsVisible="{Binding IsLayers}" Classes="compact-tags" />
 					</Panel>
 				</StackPanel>
-			</Panel>
+			</Grid>
 		</DataTemplate>
 
 		<!-- Subgroup -->

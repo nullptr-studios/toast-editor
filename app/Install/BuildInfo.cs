@@ -30,9 +30,6 @@ public static class BuildInfo {
 	public static string InstallRoot { get; } =
 		Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, ".."));
 
-	public static string ToastPath { get; } =
-		Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "toast_engine"));
-
 	/**
 	 * @brief `sdk/editor` next to the editor binary: the editor SDK (headers in `include/`), or null if it's missing
 	 *

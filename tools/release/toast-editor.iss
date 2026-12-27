@@ -27,6 +27,7 @@ RestartApplications=no
 ChangesAssociations=yes
 ChangesEnvironment=yes
 OutputBaseFilename=ToastEditor-setup
+SetupIconFile=installer.ico
 Compression=lzma2
 SolidCompression=yes
 UninstallDisplayIcon={app}\editor\editor.exe
@@ -64,7 +65,7 @@ Name: "{autodesktop}\Toast Editor"; Filename: "{app}\editor\editor.exe"; Working
 ; .toast files work before the first start and so uninstalling removes them
 Root: HKCU; Subkey: "Software\Classes\.toast"; ValueType: string; ValueData: "ToastEngine.Project"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\ToastEngine.Project"; ValueType: string; ValueData: "Toast Engine Project"; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\ToastEngine.Project\DefaultIcon"; ValueType: string; ValueData: """{app}\editor\editor.exe"",0"
+Root: HKCU; Subkey: "Software\Classes\ToastEngine.Project\DefaultIcon"; ValueType: string; ValueData: """{app}\editor\Resources\toast_file.ico"""
 Root: HKCU; Subkey: "Software\Classes\ToastEngine.Project\shell\open\command"; ValueType: string; ValueData: """{app}\editor\editor.exe"" ""%1"""
 Root: HKCU; Subkey: "Environment"; ValueType: string; ValueName: "TOAST_EDITOR_SDK"; ValueData: "{app}\editor\sdk\editor"; Flags: uninsdeletevalue
 Root: HKCU; Subkey: "Environment"; ValueType: none; ValueName: "TOAST_PATH"; Flags: uninsdeletevalue

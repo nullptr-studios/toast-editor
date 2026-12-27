@@ -40,12 +40,13 @@ public static class ExtensionReload {
 	 * @param title  Label of the main loader row, e.g. "Reload extensions"
 	 * @param work   The blocking engine call (ToastEngine::ReloadGame or similar); runs on a worker thread
 	 * @param builds Extensions that will compile, one progress row each
+	 * @param quiet  True if whoever asked shows the errors, so there's no dialog to close
 	 * @return True if @p work reported success, false with no project or no window to own the loader
 	 * @code
 	 * var ok = await ExtensionReload.RunAsync("Reload extensions", engine.ReloadGame, ExtensionReload.AllBuilds());
 	 * @endcode
 	 */
-	public static async Task<bool> RunAsync(string title, Func<bool> work, IReadOnlyList<ExtensionInfo> builds) {
+	public static async Task<bool> RunAsync(string title, Func<bool> work, IReadOnlyList<ExtensionInfo> builds, bool quiet = false) {
 		if (Owner() is not { } owner || !ProjectContext.IsInitialized) return false;
 
 		// compile rows are reserved under the main row below; EngineTaskTracker fills them as the engine
@@ -57,7 +58,12 @@ public static class ExtensionReload {
 			LoaderTask.Do("Stop the game", async log => {
 				// a reload only carries edit workspaces over, so a running game would be dropped under the
 				// app's feet; stop it first, then wait two tick round trips so the engine has destroyed it
-				if (!WorkspaceViewModel.AnyPlayActive) return;
+				if (!WorkspaceViewModel.AnyPlayActive) {
+					// scripts also run while editing
+					// one stopped there waits until the debugger resumes from a breakpoint
+					await ScriptDebugger.WaitUntilRunning(() => log("Waiting for the debugger: a script is stopped at a breakpoint"));
+					return;
+				}
 				log("Stopping play mode");
 				await Dispatcher.UIThread.InvokeAsync(WorkspaceViewModel.StopAllPlay);
 				await Task.Run(() => {
@@ -104,7 +110,9 @@ public static class ExtensionReload {
 		var reserved = vm.Reserve(tasks[1], builds.Select(e => $"Compile {e.Name}").ToList());
 		for (var i = 0; i < builds.Count; i++) compiles[builds[i].Id] = reserved[i];
 
-		await new SimpleLoaderWindow(vm).ShowDialog(owner);
+		var window = new SimpleLoaderWindow(vm);
+		if (quiet) vm.OnTaskError = null;
+		await window.ShowDialog(owner);
 		return ok;
 	}
 

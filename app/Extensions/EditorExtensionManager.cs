@@ -87,6 +87,7 @@ public sealed class EditorExtensionManager {
 	private readonly Dictionary<string, Timer> m_nativeDebounce = [];
 	private long m_nativeQuietUntil;
 	private bool m_nativeBusy;
+	private readonly HashSet<string> m_nativePending = [];
 	private readonly SemaphoreSlim m_buildGate = new(1, 1);
 	private int m_generation;
 
@@ -98,6 +99,39 @@ public sealed class EditorExtensionManager {
 	public event Action? StatusChanged;
 
 	public event Action? ExtensionPointsChanged;
+
+	public event Action? FieldAccessoriesChanged;
+
+	public IReadOnlyList<FieldAccessory> FieldAccessories {
+		get {
+			lock (m_lock) return m_extensions.Values.SelectMany(p => p.FieldAccessories).OrderBy(t => t.Order).ThenBy(t => t.Id).ToList();
+		}
+	}
+
+	/**
+	 * @brief Asks every extension whether an Inspector field can't be edited right now
+	 * @param field  Field or array element
+	 * @return True if any of them says so
+	 */
+	internal bool IsFieldLocked(editor.Workspace.FieldVM field) {
+		List<Func<IInspectorField, bool>> locks;
+		lock (m_lock) locks = m_extensions.Values.SelectMany(p => p.FieldLocks).ToList();
+		if (locks.Count == 0) return false;
+		using var view = new editor.Workspace.InspectorFieldRef(field);
+		foreach (var locked in locks) {
+			try {
+				if (locked(view)) return true;
+			} catch (Exception ex) {
+				Log.Warn($"Field lock failed on {field.ParameterName}: {ex.Message}");
+			}
+		}
+		return false;
+	}
+
+	private void RaiseFieldAccessoriesChanged() {
+		if (Dispatcher.UIThread.CheckAccess()) FieldAccessoriesChanged?.Invoke();
+		else Dispatcher.UIThread.Post(() => FieldAccessoriesChanged?.Invoke());
+	}
 
 	public IReadOnlyList<ViewportTool> ViewportTools {
 		get {
@@ -430,6 +464,7 @@ public sealed class EditorExtensionManager {
 			}
 
 			ExtensionPointsChanged?.Invoke();
+			if (loaded.FieldAccessories.Count + loaded.FieldLocks.Count > 0) RaiseFieldAccessoriesChanged();
 			SetStatus(info.Id, ExtensionState.Loaded, "", loaded.ViewportTools.Count + loaded.ToastTools.Count);
 			Log.Info($"Editor tools of {info.Id} loaded ({loaded.ViewportTools.Count} viewport, {loaded.ToastTools.Count} toast)");
 		} catch (Exception ex) {
@@ -491,7 +526,9 @@ public sealed class EditorExtensionManager {
 		// Drop every reference into the extension's types, then ask the context to
 		// unload. The GC collects it later, once nothing else holds on.
 		var hadExtensionPoints = loaded.ToolbarItems.Count + loaded.SettingsPanels.Count > 0;
+		var hadFieldParts = loaded.FieldAccessories.Count + loaded.FieldLocks.Count > 0;
 		loaded.Clear();
+		if (hadFieldParts) RaiseFieldAccessoriesChanged();
 		AssetTypeRegistry.SetExtensionTypes(id, []);
 		if (hadExtensionPoints) Dispatcher.UIThread.Post(() => ExtensionPointsChanged?.Invoke());
 		loaded.Context.Unload();
@@ -570,27 +607,43 @@ public sealed class EditorExtensionManager {
 	}
 
 	/**
-	 * @brief Runs one watcher-triggered recompile, unless one is already running
+	 * @brief Runs one watcher-triggered recompile, or adds the extension to the one that's about to run
 	 *
-	 * A change that lands while a recompile runs is dropped rather than queued; save again once it's done.
+	 * While a script is stopped at a breakpoint the recompile waits, and extensions saved meanwhile join it. A
+	 * change that lands while a recompile runs is dropped rather than queued; save again once it's done.
 	 *
 	 * @param id  Extension id
 	 */
 	private void RecompileNative(string id) {
 		lock (m_lock) {
 			if (m_nativeDebounce.Remove(id, out var timer)) timer.Dispose();
+			m_nativePending.Add(id);
 			if (m_nativeBusy) return;
 			m_nativeBusy = true;
 		}
-		Interlocked.Exchange(ref m_nativeQuietUntil, long.MaxValue);
-		try {
-			Log.Info($"Sources of {id} changed, recompiling");
-			if (!ExtensionCommands.Recompile([id])) Log.Warn($"{id} failed to recompile, the old build keeps running");
-		} catch (Exception ex) {
-			Log.Error($"Recompiling {id} failed: {ex.Message}");
-		} finally {
-			Interlocked.Exchange(ref m_nativeQuietUntil, Environment.TickCount64 + 2000);
-			lock (m_lock) m_nativeBusy = false;
+		ScriptDebugger.WaitUntilRunning(() =>
+			Log.Info($"Sources of {id} changed, recompiling once the debugger lets go: a script is stopped at a breakpoint")).Wait();
+		while (true) {
+			string[] ids;
+			lock (m_lock) {
+				if (!ToastEngine.IsEngineReady) m_nativePending.Clear(); // the project closed while we waited
+				ids = [.. m_nativePending];
+				m_nativePending.Clear();
+				if (ids.Length == 0) {
+					m_nativeBusy = false;
+					return;
+				}
+			}
+			Interlocked.Exchange(ref m_nativeQuietUntil, long.MaxValue);
+			var names = string.Join(", ", ids);
+			try {
+				Log.Info($"Sources of {names} changed, recompiling");
+				if (!ExtensionCommands.Recompile(ids)) Log.Warn($"{names} failed to recompile, the old build keeps running");
+			} catch (Exception ex) {
+				Log.Error($"Recompiling {names} failed: {ex.Message}");
+			} finally {
+				Interlocked.Exchange(ref m_nativeQuietUntil, Environment.TickCount64 + 2000);
+			}
 		}
 	}
 
@@ -647,6 +700,8 @@ public sealed class EditorExtensionManager {
 		public List<IDynamicSchema> DynamicSchemas { get; } = [];
 		public Dictionary<string, Func<editor.Workspace.HierarchyElement, Task>> Actions { get; } = [];
 		public List<ToolbarItem> ToolbarItems { get; } = [];
+		public List<FieldAccessory> FieldAccessories { get; } = [];
+		public List<Func<IInspectorField, bool>> FieldLocks { get; } = [];
 		public List<SettingsPanel> SettingsPanels { get; } = [];
 		public List<(string Name, Func<GameBuild, Task> Run)> BuildSteps { get; } = [];
 		public List<(string Slot, string Accepted)> Compatibility { get; } = [];
@@ -657,6 +712,8 @@ public sealed class EditorExtensionManager {
 			DynamicSchemas.Clear();
 			Actions.Clear();
 			ToolbarItems.Clear();
+			FieldAccessories.Clear();
+			FieldLocks.Clear();
 			SettingsPanels.Clear();
 			BuildSteps.Clear();
 			Compatibility.Clear();
@@ -720,6 +777,22 @@ public sealed class EditorExtensionManager {
 		 * @param order   Sort key
 		 */
 		public void AddToolbarItem(string id, Func<Control> create, int order = 0) => extension.ToolbarItems.Add(new ToolbarItem(info.Id, id, create, order));
+
+		/**
+		 * @brief See IEditorHost.AddFieldAccessory()
+		 * @param id      Accessory id
+		 * @param create  Factory
+		 * @param order   Sort key
+		 */
+		public void AddFieldAccessory(string id, Func<IInspectorField, Control?> create, int order = 0) => extension.FieldAccessories.Add(new FieldAccessory(info.Id, id, create, order));
+
+		/**
+		 * @brief See IEditorHost.AddFieldLock()
+		 * @param locked  Predicate
+		 */
+		public void AddFieldLock(Func<IInspectorField, bool> locked) => extension.FieldLocks.Add(locked);
+
+		public void RefreshInspector() => Instance.RaiseFieldAccessoriesChanged();
 
 		/**
 		 * @brief See IEditorHost.AddSettingsPanel()

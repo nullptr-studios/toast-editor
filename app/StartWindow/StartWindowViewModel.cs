@@ -56,8 +56,6 @@ namespace editor.StartWindow;
  * @ingroup editor_start
  */
 public partial class StartWindowViewModel : ViewModelBase {
-	private static readonly string ToastPath = BuildInfo.ToastPath;
-
 	private readonly ProjectList m_projectList = ProjectList.LoadList();
 
 	[ObservableProperty] private string m_searchText = "";

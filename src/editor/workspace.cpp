@@ -364,6 +364,7 @@ auto Workspace::snapshotBytes() -> std::vector<u8> {
 	if (!m_root_node.exists()) {
 		return {};
 	}
+	const editor::CaptureScope capture(*this);
 	INodeOwner::updateTransforms(*m_root_node);
 	return assets::Prefab(*m_root_node, m_handle, assets::Prefab::Purpose::editor_snapshot).toBinary();
 }
@@ -403,6 +404,7 @@ void Workspace::initializeHistory(bool available, bool initially_saved) {
 	m_history = std::make_unique<WorkspaceHistory>(
 	    m_handle.data(),
 	    [this] {
+		    const editor::CaptureScope capture(*this);
 		    INodeOwner::updateTransforms(*m_root_node);
 		    return assets::Prefab(*m_root_node, m_handle, assets::Prefab::Purpose::editor_snapshot);
 	    },
@@ -424,6 +426,7 @@ void Workspace::preparePrefabReload(UID uid) {
 	// close any open history step so the reload isn't folded into it, and
 	// bake transforms so the references below hold current values
 
+	const editor::CaptureScope capture(*this);
 	updateTransforms(*m_root_node);
 	// does this instance depend on the reloaded prefab? true if it or any
 	// descendant comes from it, or if its source prefab inherits from it
@@ -719,7 +722,9 @@ auto Workspace::duplicateNode(Box<Node> src, Box<Node> par, bool after_source) -
 	// the copy doesn't collide with the source. the name gets a unique
 	// suffix among its new siblings. it lands right after the source or at
 	// the end, and runs init/begin/enable like any new node
+	std::optional<editor::CaptureScope> capture(std::in_place, *this);
 	assets::Prefab prefab(*src, UID(0), assets::Prefab::Purpose::instance_copy);
+	capture.reset();
 	assets::Handle<assets::Prefab> handle(&prefab, toast::UID(0), "");
 
 	InstantiateContext ctx;
@@ -840,6 +845,7 @@ auto Workspace::promoteNode(Box<Node>& target, std::string_view path) -> Box<Nod
 	ZoneScoped;
 	auto parent = target->parentInternal();
 
+	std::optional<editor::CaptureScope> capture(std::in_place, *this);
 	// prefab saved at the origin and the scene keeps the transform as override
 	auto* target_3d = reflect_cast<Node3D>(&*target);
 	std::optional<std::tuple<glm::vec3, glm::quat, glm::vec3>> placement;
@@ -855,6 +861,7 @@ auto Workspace::promoteNode(Box<Node>& target, std::string_view path) -> Box<Nod
 	// transform back on the instance as an override. the spawn lands at the
 	// end of the parent's children, so it's moved back into the original slot
 	assets::Prefab prefab(*target);
+	capture.reset();
 	auto bytes = prefab.serialize(assets::SaveMode::editor);
 	assets::saveBytes(path, bytes);
 
@@ -2136,6 +2143,7 @@ void Workspace::eventSubscriptions() {
 			recordHistory(std::move(context), [&] { node->m_name = saved_name; });
 			event::send<event::RequestHierarchyUpdate>();
 		}
+		const editor::CaptureScope capture(*this);
 		INodeOwner::updateTransforms(*m_root_node);
 		if (m_history) {
 			m_history->commit();
@@ -2166,6 +2174,7 @@ void Workspace::eventSubscriptions() {
 			return true;
 		}
 
+		const editor::CaptureScope capture(*this);
 		assets::Prefab prefab(*m_root_node, m_handle);
 		auto bytes = prefab.serialize(assets::SaveMode::editor);
 		if (assets::saveBytes(e.uri, bytes)) {
@@ -2843,6 +2852,7 @@ void Workspace::eventSubscriptions() {
 			TOAST_WARN("World", "WorkspaceCopyNode: source not found");
 			return true;
 		}
+		const editor::CaptureScope capture(*this);
 		s_clipboard = std::make_unique<assets::Prefab>(*src, UID(0), assets::Prefab::Purpose::instance_copy);
 		return true;
 	});

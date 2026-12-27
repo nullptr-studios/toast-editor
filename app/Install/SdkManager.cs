@@ -164,8 +164,12 @@ public static partial class SdkManager {
 
 	public static string? CurrentPath => CustomPath ?? (CurrentVersion is { } v ? VersionFolder(v) : null);
 
-	public static string Label =>
-		IsCustom ? "Toast Engine CUSTOM" : CurrentVersion is { } v ? $"Toast Engine v{v}" : "Toast Engine (no SDK installed)";
+	public static string Label => VersionLabel is { Length: > 0 } version ? $"Toast Engine {version}" : "Toast Engine (no SDK installed)";
+
+	public static string VersionLabel => EngineLabel is { Length: > 0 } engine ? $"{engine} ({BuildInfo.ReleaseName ?? "CUSTOM"})" : "";
+
+	/// CUSTOM for a custom SDK, v3.1.0 style for a downloaded one, empty when there is none
+	private static string EngineLabel => IsCustom ? "CUSTOM" : CurrentVersion is { } v ? $"v{v}" : "";
 
 	/**
 	 * @brief Switches to a downloaded SDK and clears any custom selection
@@ -236,7 +240,7 @@ public static partial class SdkManager {
 	 */
 	public static void ExportEnvironment() {
 		if (CurrentPath is not { } sdk) return;
-		Environment.SetEnvironmentVariable("TOAST_SDK", sdk);
+		ShellIntegration.Export("TOAST_SDK", sdk);
 
 		try {
 			if (OperatingSystem.IsWindows()) PersistWindows(sdk);

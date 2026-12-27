@@ -32,8 +32,13 @@
 #include <toast/world/node_owner.hpp>
 #include <utility>
 
+namespace editor {
+class CaptureScope;
+}
+
 namespace toast {
 
+class Node3D;
 class WorkspaceAccess;
 using Ray = editor::Ray;    ///< Shorthand for editor::Ray
 
@@ -344,6 +349,7 @@ protected:
 	editor::CameraView m_editor_camera;                   ///< The pose pushed to IViewport::setCameraOverride()
 	EditorCameraController m_editor_camera_controller;    ///< Moves `m_editor_camera`
 	std::unique_ptr<WorkspaceHistory> m_history;          ///< Undo support; null until initializeHistory()
+	int m_capture_depth = 0;                              ///< Open editor::CaptureScope count
 	std::mutex m_enabled_changes_mutex;                   ///< Guards `m_enabled_changes`
 	std::vector<Box<Node>> m_enabled_changes;             ///< Nodes queued by nodeEnabledChanged()
 
@@ -514,6 +520,7 @@ protected:
 	auto duplicateNode(Box<Node> src, Box<Node> par, bool after_source) -> Box<Node>;
 
 	friend class WorkspaceAccess;
+	friend class editor::CaptureScope;
 	// shared so the header needs no complete type for the deleter
 	std::shared_ptr<WorkspaceAccess> m_access;    ///< Created by access()
 

@@ -154,6 +154,41 @@ public interface IEditorHost {
 	void AddToolbarItem(string id, Func<Control> create, int order = 0);
 
 	/**
+	 * @brief Adds a small control to the right of Inspector fields
+	 *
+	 * @p create runs for every field on screen and for every element of an array field, so it should be quick
+	 * and return null for the fields it has nothing for. It runs again when the Inspector shows another node,
+	 * when the row is rebuilt and after RefreshInspector(). Fields of nodes inside a prefab instance get
+	 * nothing, since they can't be edited there.
+	 *
+	 * @code
+	 * host.AddFieldAccessory("dice", field => {
+	 *     if (field.Kind != WidgetKind.Float) return null;
+	 *     var button = new Button { Content = "?" };
+	 *     button.Click += (_, _) => host.Log($"{field.ParameterName} is {field.Value}");
+	 *     return button;
+	 * });
+	 * @endcode
+	 *
+	 * @param id      Unique id within the extension
+	 * @param create  Factory; the field it gets works until the control leaves the Inspector
+	 * @param order   Lower comes first; ties sort by id
+	 */
+	void AddFieldAccessory(string id, Func<IInspectorField, Control?> create, int order = 0);
+
+	/**
+	 * @brief Makes Inspector fields read-only while @p locked returns true for them
+	 *
+	 * Asked often, so only look things up you already have. Call RefreshInspector() when the answer changes.
+	 * Locking an array stops adding, removing and reordering; its elements are asked about one by one.
+	 *
+	 * @param locked  Predicate, called on the UI thread
+	 */
+	void AddFieldLock(Func<IInspectorField, bool> locked);
+
+	void RefreshInspector();
+
+	/**
 	 * @brief Lets asset slots of @p slotType also accept assets of @p acceptedType (drag and drop and the picker)
 	 * @param slotType      Asset type a field asks for, e.g. `voxel_model`
 	 * @param acceptedType  Extra type it takes, e.g. `node`
@@ -512,6 +547,46 @@ public readonly record struct ToastDocument(string Path, string Uid);
  * @ingroup editor_extensions
  */
 public sealed record ToolbarItem(string ExtensionId, string Id, Func<Control> Create, int Order);
+
+/**
+ * @brief An Inspector field, or one element of an array field, as an extension sees it
+ *
+ * Use it on the UI thread. To change the value send a `NodeChangeParam` or `NodeChangeLuaParam` event, as the
+ * Inspector does.
+ *
+ * @ingroup editor_extensions
+ * @see IEditorHost.AddFieldAccessory()
+ */
+public interface IInspectorField {
+	string NodeUid { get; }
+	string ParameterName { get; }
+	string Label { get; }
+	bool IsLua { get; }
+	bool ReadOnly { get; }
+	editor.Workspace.WidgetKind Kind { get; }
+	int? ElementIndex { get; }
+	string Value { get; }
+
+	/**
+	 * @brief Whether the C++ field was declared with an attribute, e.g. `NoSerialize`
+	 * @param name  Attribute name
+	 * @return False for script variables
+	 */
+	bool HasAttribute(string name);
+
+	event Action? ValueChanged;
+}
+
+/**
+ * @brief Inspector control registered with IEditorHost.AddFieldAccessory()
+ * @param ExtensionId  Owner
+ * @param Id           Id within the extension
+ * @param Create       Factory for one field
+ * @param Order        Sort key
+ * @return The record
+ * @ingroup editor_extensions
+ */
+public sealed record FieldAccessory(string ExtensionId, string Id, Func<IInspectorField, Control?> Create, int Order);
 
 /**
  * @brief Settings panel registered with IEditorHost.AddSettingsPanel()

@@ -7,6 +7,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:editor.Workspace"
+        xmlns:install="using:editor.Install"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
@@ -14,7 +15,7 @@
         d:DesignHeight="450"
         x:Class="editor.Workspace.MainWindowView"
         x:DataType="vm:MainWindowViewModel"
-        Icon="/Resources/avalonia-logo.ico"
+        Icon="/Resources/editor.ico"
         Title="Editor - Toast Engine"
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaTitleBarHeightHint="-1"
@@ -62,6 +63,13 @@
 			<!-- Window buttons -->
 			<StackPanel DockPanel.Dock="Right"
 			            Orientation="Horizontal">
+				<TextBlock Text="DAP Attached"
+				           IsVisible="{Binding DebuggerAttached}"
+				           Foreground="{StaticResource Red}"
+				           FontSize="12"
+				           FontWeight="Bold"
+				           Margin="10,0"
+				           VerticalAlignment="Center"/>
 				<!-- Git status -->
 				<Button Command="{Binding OpenCommitCommand}"
 				        IsVisible="{Binding GitState.IsAvailable}"
@@ -135,9 +143,17 @@
 
 			<!-- Menu -->
 			<Menu DockPanel.Dock="Left">
-				<MenuItem Header="T_oast Engine"
-				          Foreground="{StaticResource Red}"
+				<MenuItem Foreground="{StaticResource Red}"
 				          FontWeight="Bold">
+					<MenuItem.Header>
+						<StackPanel Orientation="Horizontal"
+						            Spacing="6">
+							<AccessText Text="T_oast Engine" />
+							<TextBlock Text="{x:Static install:SdkManager.VersionLabel}"
+							           Foreground="{StaticResource TextMuted}"
+							           FontWeight="Normal" />
+						</StackPanel>
+					</MenuItem.Header>
 					<MenuItem Header="_Project settings"
 					          FontWeight="Normal"
 					          Command="{Binding OpenProjectSettingsCommand}"

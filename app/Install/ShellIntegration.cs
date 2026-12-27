@@ -2,7 +2,7 @@
  * @file ShellIntegration.cs
  * @author Xein
  * @date 09 Nov 2026
- * @brief Registers `.toast` files with the OS and exports `TOAST_PATH` and `TOAST_EDITOR_SDK`
+ * @brief Registers `.toast` files with the OS and exports `TOAST_EDITOR_SDK`
  * @ingroup editor_start
  */
 
@@ -17,7 +17,7 @@ using Microsoft.Win32;
 namespace editor.Install;
 
 /**
- * @brief Hooks the editor into the desktop: `.toast` double-click and the `TOAST_PATH` and `TOAST_EDITOR_SDK` variables
+ * @brief Hooks the editor into the desktop: `.toast` double-click and the `TOAST_EDITOR_SDK` variable
  *
  * `TOAST_EDITOR_SDK` is the editor's own `sdk/editor` folder (BuildInfo.EditorSdk). Extensions that use
  * the editor's headers (a renderer's viewport, editor tools) read it from their `xmake.lua`, so the
@@ -41,7 +41,7 @@ public static class ShellIntegration {
 	private const string BlockEnd = "# <<< toast-engine <<<";
 
 	/**
-	 * @brief Sets `TOAST_PATH` for this process and applies the platform integration
+	 * @brief Sets `TOAST_EDITOR_SDK` for this process and applies the platform integration
 	 *
 	 * Never throws; errors go to Trace. Safe to call from any thread, but don't
 	 * run two at once (both would edit the same rc files).
@@ -57,12 +57,11 @@ public static class ShellIntegration {
 	}
 
 	/**
-	 * @brief Sets `TOAST_PATH` and `TOAST_EDITOR_SDK` for this process, so every child (xmake, git) inherits them
+	 * @brief Sets `TOAST_EDITOR_SDK` for this process, so every child (xmake, git) inherits them
 	 *
 	 * Program.Main calls this before anything can start a build; Apply() calls it too. Cheap and never throws.
 	 */
 	public static void SetProcessEnvironment() {
-		Export("TOAST_PATH", BuildInfo.ToastPath);
 		if (BuildInfo.EditorSdk is { } sdk) Export("TOAST_EDITOR_SDK", sdk);
 	}
 
@@ -75,15 +74,20 @@ public static class ShellIntegration {
 	 * @param name   Variable name
 	 * @param value  Value
 	 */
-	private static void Export(string name, string value) {
+	public static void Export(string name, string value) {
 		Environment.SetEnvironmentVariable(name, value);
-		if (OperatingSystem.IsWindows()) return;
 		try {
-			setenv(name, value, 1);
+			// the engine reads them with getenv
+			// the C runtime keeps its own copy
+			if (OperatingSystem.IsWindows()) _wputenv_s(name, value);
+			else setenv(name, value, 1);
 		} catch (Exception e) {
 			Trace.WriteLine($"[ShellIntegration] setenv {name}: {e.Message}");
 		}
 	}
+
+	[DllImport("ucrtbase.dll", CharSet = CharSet.Unicode)]
+	private static extern int _wputenv_s(string name, string value);
 
 	/**
 	 * @brief libc `setenv`
@@ -106,26 +110,27 @@ public static class ShellIntegration {
 	private static extern void SHChangeNotify(int eventId, uint flags, IntPtr item1, IntPtr item2);
 
 	/**
-	 * @brief Writes `TOAST_PATH` to the user environment and the `.toast` association to HKCU
+	 * @brief Writes `TOAST_EDITOR_SDK` to the user environment and the `.toast` association to HKCU
 	 *
 	 * The association opens files with `"<editor.exe>" "%1"` and uses the
-	 * editor's own icon. Explorer is only notified when a key really changed.
+	 * document icon in `Resources/toast_file.ico`, or the editor's own if that file is missing.
+	 * Explorer is only notified when a key really changed.
 	 */
 	private static void ApplyWindows() {
 		if (!OperatingSystem.IsWindows()) return;
 
 		// writes HKCU environment
-		if (Environment.GetEnvironmentVariable("TOAST_PATH", EnvironmentVariableTarget.User) != BuildInfo.ToastPath)
-			Environment.SetEnvironmentVariable("TOAST_PATH", BuildInfo.ToastPath, EnvironmentVariableTarget.User);
 		if (BuildInfo.EditorSdk is { } editorSdk
 		    && Environment.GetEnvironmentVariable("TOAST_EDITOR_SDK", EnvironmentVariableTarget.User) != editorSdk)
 			Environment.SetEnvironmentVariable("TOAST_EDITOR_SDK", editorSdk, EnvironmentVariableTarget.User);
 
 		var exe = BuildInfo.EditorExe;
+		var fileIcon = Path.Combine(AppContext.BaseDirectory, "Resources", "toast_file.ico");
+		var icon = File.Exists(fileIcon) ? $"\"{fileIcon}\"" : $"\"{exe}\",0";
 		var changed = false;
 		changed |= SetDefault(@"Software\Classes\.toast", ProgId);
 		changed |= SetDefault($@"Software\Classes\{ProgId}", "Toast Engine Project");
-		changed |= SetDefault($@"Software\Classes\{ProgId}\DefaultIcon", $"\"{exe}\",0");
+		changed |= SetDefault($@"Software\Classes\{ProgId}\DefaultIcon", icon);
 		changed |= SetDefault($@"Software\Classes\{ProgId}\shell\open\command", $"\"{exe}\" \"%1\"");
 
 		// SHCNE_ASSOCCHANGED, SHCNF_IDLIST
@@ -159,19 +164,18 @@ public static class ShellIntegration {
 			? c : Path.Combine(home, ".config");
 		var dataHome = Environment.GetEnvironmentVariable("XDG_DATA_HOME") is { Length: > 0 } d
 			? d : Path.Combine(home, ".local", "share");
-		var toastPath = BuildInfo.ToastPath;
 
-		// TOAST_PATH goes to two places because Linux has no single per-user
+		// TOAST_EDITOR_SDK goes to two places because Linux has no single per-user
 		// environment store: environment.d covers graphical sessions started by
 		// systemd, the rc block covers login shells and terminals. .profile is
 		// always written; .bashrc and .zshenv only if the user already has them,
 		// so we don't create rc files for shells they don't use.
 		// systemd user sessions
 		var editorSdk = BuildInfo.EditorSdk;
-		var envd = $"TOAST_PATH={toastPath}\n" + (editorSdk is null ? "" : $"TOAST_EDITOR_SDK={editorSdk}\n");
+		var envd = editorSdk is null ? "" : $"TOAST_EDITOR_SDK={editorSdk}\n";
 		WriteIfChanged(Path.Combine(configHome, "environment.d", "50-toast-engine.conf"), envd);
 
-		var block = $"{BlockStart}\nexport TOAST_PATH=\"{toastPath}\"\n"
+		var block = $"{BlockStart}\n"
 		            + (editorSdk is null ? "" : $"export TOAST_EDITOR_SDK=\"{editorSdk}\"\n") + BlockEnd + "\n";
 		foreach (var rc in new[] { ".profile", ".bashrc", ".zshenv" }) {
 			var path = Path.Combine(home, rc);

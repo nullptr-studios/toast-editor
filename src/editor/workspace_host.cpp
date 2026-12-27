@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <ranges>
 #include <toast/world/node_3d.hpp>
 
 namespace toast {
@@ -267,6 +268,22 @@ void WorkspaceHost::unregister(u64 id) {
 	m_play_hooks = std::move(hooks);
 }
 
+void WorkspaceHost::unregisterCaptureHook(u64 id) {
+	std::scoped_lock lock(m_mutex);
+	auto captures = std::make_shared<std::vector<Entry<CaptureHook>>>(*m_capture_hooks);
+	std::erase_if(*captures, [id](const auto& entry) { return entry.id == id; });
+	m_capture_hooks = std::move(captures);
+}
+
+auto WorkspaceHost::registerCaptureHook(CaptureHook hook) -> u64 {
+	std::scoped_lock lock(m_mutex);
+	const u64 id = m_next_id++;
+	auto next = std::make_shared<std::vector<Entry<CaptureHook>>>(*m_capture_hooks);
+	next->push_back({id, std::move(hook)});
+	m_capture_hooks = std::move(next);
+	return id;
+}
+
 void WorkspaceHost::setRulerSnapStep(float step) {
 	m_ruler_snap_step.store(step > 0.0f ? step : 0.1f, std::memory_order_relaxed);
 }
@@ -309,6 +326,40 @@ void WorkspaceHost::runPlayHooks() const {
 	}
 	for (const auto& entry : *hooks) {
 		entry.fn();
+	}
+}
+
+void WorkspaceHost::runCaptureHooks(IWorkspace& workspace, CapturePhase phase) const {
+	std::shared_ptr<const std::vector<Entry<CaptureHook>>> hooks;
+	{
+		std::scoped_lock lock(m_mutex);
+		hooks = m_capture_hooks;
+	}
+	// undone in reverse
+	if (phase == CapturePhase::before) {
+		for (const auto& entry : *hooks | std::views::reverse) {
+			entry.fn(workspace, phase);
+		}
+	} else {
+		for (const auto& entry : *hooks) {
+			entry.fn(workspace, phase);
+		}
+	}
+}
+
+CaptureScope::CaptureScope(toast::Workspace& workspace) : m_workspace(workspace) {
+	if (m_workspace.m_capture_depth++ == 0) {
+		if (const auto* host = WorkspaceHost::current()) {
+			host->runCaptureHooks(m_workspace.access(), CapturePhase::before);
+		}
+	}
+}
+
+CaptureScope::~CaptureScope() {
+	if (--m_workspace.m_capture_depth == 0) {
+		if (const auto* host = WorkspaceHost::current()) {
+			host->runCaptureHooks(m_workspace.access(), CapturePhase::after);
+		}
 	}
 }
 
