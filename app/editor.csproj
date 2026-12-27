@@ -46,7 +46,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <AvaloniaResource Include="Resources\**\*" Exclude="Resources\native\**;Resources\lua\**;Resources\toast_file.ico" />
+        <AvaloniaResource Include="Resources\**\*" Exclude="Resources\native\**;Resources\lua\**;Resources\editor.png;Resources\toast_file.*" />
         <Content Include="Resources\lua\**" CopyToOutputDirectory="PreserveNewest" />
         <Content Include="Resources\toast_file.ico" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     </ItemGroup>

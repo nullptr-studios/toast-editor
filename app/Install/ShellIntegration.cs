@@ -183,6 +183,9 @@ public static class ShellIntegration {
 			ReplaceBlock(path, block);
 		}
 
+		InstallIcon(dataHome, "editor.png", "apps", "toast-engine");
+		InstallIcon(dataHome, "toast_file.png", "mimetypes", "application-x-toast-project");
+
 		// .toast
 		// File association is a MIME type (glob *.toast) plus a .desktop entry
 		// that claims it. The cache rebuild tools only run when a file actually
@@ -200,7 +203,7 @@ public static class ShellIntegration {
 			""" + "\n");
 
 		var desktopChanged = WriteIfChanged(Path.Combine(dataHome, "applications", "toast-engine.desktop"),
-			$"[Desktop Entry]\nType=Application\nName=Toast Engine\nExec=\"{exe}\" %f\n" +
+			$"[Desktop Entry]\nType=Application\nName=Toast Engine\nExec=\"{exe}\" %f\nIcon=toast-engine\n" +
 			"MimeType=application/x-toast-project;\nCategories=Development;\nTerminal=false\n");
 
 		if (mimeChanged) Run("update-mime-database", $"\"{Path.Combine(dataHome, "mime")}\"");
@@ -208,6 +211,20 @@ public static class ShellIntegration {
 			Run("update-desktop-database", $"\"{Path.Combine(dataHome, "applications")}\"");
 			Run("xdg-mime", "default toast-engine.desktop application/x-toast-project");
 		}
+	}
+
+	private static void InstallIcon(string dataHome, string file, string context, string name) {
+		var source = Path.Combine(AppContext.BaseDirectory, "Resources", file);
+		if (!File.Exists(source)) return;
+
+		var theme = Path.Combine(dataHome, "icons", "hicolor");
+		var target = Path.Combine(theme, "256x256", context, name + ".png");
+		var bytes = File.ReadAllBytes(source);
+		if (File.Exists(target) && File.ReadAllBytes(target).AsSpan().SequenceEqual(bytes)) return;
+
+		Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+		File.WriteAllBytes(target, bytes);S
+		Directory.SetLastWriteTimeUtc(theme, DateTime.UtcNow);
 	}
 
 	/**
